@@ -8,7 +8,7 @@ pub(super) fn in_settings() -> bool {
 }
 
 /// The sections' names: without the theme and colours, the first one says what is left in it.
-pub(super) fn named(mut all: [(&'static str, &'static str, &'static str); 12]) -> [(&'static str, &'static str, &'static str); 12] {
+pub(super) fn named(mut all: [(&'static str, &'static str, &'static str); 11]) -> [(&'static str, &'static str, &'static str); 11] {
     if in_settings() {
         all[0].1 = t!("Прозрачность и затемнение", "Transparency and dimming", ar: "الشفافية والتعتيم", ja: "透明度と減光", pt: "Transparência e escurecimento", zh: "透明与变暗", es: "Transparencia y atenuación", de: "Transparenz und Abdunkeln", fr: "Transparence et assombrissement", tr: "Saydamlık ve karartma", tw: "透明與變暗", ko: "투명도 및 어둡게", uk: "Прозорість і затемнення", pl: "Przezroczystość i przyciemnianie");
         all[0].2 = "";
