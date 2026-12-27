@@ -1,0 +1,97 @@
+name: Sync from AI Studio & Build
+
+on:
+  workflow_dispatch:
+    inputs:
+      source_repo:
+        description: "ریپوی واسط AI Studio"
+        required: true
+        default: "o-kalagh-o/WinRust-ai"
+      target_branch:
+        description: "برنچ مقصد در ریپوی اصلی"
+        required: true
+        default: "ai-changes"
+      run_build:
+        description: "بعد از سینک، بیلد WinRust.exe اجرا شود؟"
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout main repo
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Prepare target branch
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git fetch origin
+          if git ls-remote --exit-code --heads origin "${{ inputs.target_branch }}"; then
+            git checkout -B "${{ inputs.target_branch }}" "origin/${{ inputs.target_branch }}"
+          else
+            git checkout -B "${{ inputs.target_branch }}"
+          fi
+
+      - name: Clone AI Studio repo and merge files safely (no deletions)
+        run: |
+          git clone --depth 1 "https://github.com/${{ inputs.source_repo }}.git" /tmp/ai-repo
+          rsync -a --exclude='.git' /tmp/ai-repo/ ./
+
+      - name: Commit and push merged changes
+        run: |
+          git add -A
+          if [ -n "$(git status --porcelain)" ]; then
+            git commit -m "chore: sync changes from ${{ inputs.source_repo }}"
+            git push -u origin "${{ inputs.target_branch }}"
+          else
+            echo "No new changes to commit."
+          fi
+
+  build:
+    needs: sync
+    if: ${{ inputs.run_build }}
+    runs-on: windows-latest
+    steps:
+      - name: Checkout synced branch
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.target_branch }}
+
+      - name: Install Rust stable
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Rust build
+        uses: Swatinem/rust-cache@v2
+
+      - name: Run ADR-0001 line limit check
+        shell: pwsh
+        run: python -X utf8 scripts/check-adr-lines.py
+
+      - name: Run checks (clippy + tests)
+        shell: pwsh
+        run: powershell -ExecutionPolicy Bypass -File scripts\check.ps1
+
+      - name: Build all binaries
+        shell: pwsh
+        run: powershell -ExecutionPolicy Bypass -File scripts\build-all.ps1
+
+      - name: Prepare artifact folder
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
+          Copy-Item target\release\plugin-launcher.exe dist\WinRust.exe
+          Copy-Item target\release\*.exe dist\ -ErrorAction SilentlyContinue
+          Copy-Item plugins\rust-search\target\release\*.exe dist\ -ErrorAction SilentlyContinue
+
+      - name: Upload WinRust-x64 Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: WinRust-x64
+          path: dist/
