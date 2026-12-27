@@ -184,6 +184,10 @@ pub(super) unsafe fn on_lbuttondown(hwnd: HWND, lp: LPARAM) -> LRESULT {
                         sys::announce_theme();
                     } else if k == r"Software\Microsoft\Windows\DWM" && n == "ColorPrevalence" {
                         winrust_common::style::titlebar::set_enabled(v == 1);
+                    } else if k == r"Software\WinRust" && n == "AccentFromWallpaper" {
+                        if v == 1 {
+                            winrust_common::style::wallpaper_accent::apply();
+                        }
                     } else if k == ext::INET {
                         ext::proxy_changed();
                     }

@@ -144,7 +144,11 @@ fn notify_fit_change() {
 pub fn set(path: &str) -> bool {
     use windows_sys::Win32::UI::WindowsAndMessaging::{SPI_SETDESKWALLPAPER, SPIF_SENDCHANGE, SPIF_UPDATEINIFILE, SystemParametersInfoW};
     let w = wide(path);
-    unsafe { SystemParametersInfoW(SPI_SETDESKWALLPAPER, 0, w.as_ptr() as *mut _, SPIF_UPDATEINIFILE | SPIF_SENDCHANGE) != 0 }
+    let ok = unsafe { SystemParametersInfoW(SPI_SETDESKWALLPAPER, 0, w.as_ptr() as *mut _, SPIF_UPDATEINIFILE | SPIF_SENDCHANGE) != 0 };
+    if ok {
+        crate::style::wallpaper_accent::refresh();
+    }
+    ok
 }
 
 /// Changes when another picture is chosen or the current one is rewritten.

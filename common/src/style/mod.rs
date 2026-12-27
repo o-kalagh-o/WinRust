@@ -20,6 +20,7 @@ mod screens;
 mod storage;
 mod themes;
 pub mod titlebar;
+pub mod wallpaper_accent;
 mod windows_looks;
 mod classic;
 pub use classic::finish;

@@ -10,13 +10,18 @@ pub(crate) fn original_hint() -> &'static str {
     t!("Тема → Исходная", "Theme → Original", ar: "السمة ← الأصلية", ja: "テーマ → 元の設定", pt: "Tema → Original", zh: "主题 → 原始", cs: "Motiv → Původní", es: "Tema → Original", de: "Design → Original", fr: "Thème → Origine", tr: "Tema → Özgün", tw: "佈景主題 → 原始", ko: "테마 → 원래 설정", uk: "Тема → Початкова")
 }
 
+fn wallpaper_toggle() -> Row {
+    let label = t!("Акцентный цвет из обоев", "Accent color from wallpaper", ar: "لون التمييز من الخلفية", ja: "壁紙からアクセント カラーを取得", pt: "Cor de destaque do papel de parede", zh: "从壁纸获取强调色", es: "Color de énfasis del fondo", de: "Akzentfarbe aus dem Hintergrund", fr: "Couleur d’accentuation du fond d’écran", tr: "Duvar kâğıdından vurgu rengi", tw: "從桌布取得輔色", uk: "Колір акценту з шпалер", pl: "Kolor akcentu z tapety");
+    Row::Toggle { label: label.into(), key: r"Software\WinRust", name: "AccentFromWallpaper", on_when: 1, default: 0 }
+}
+
 fn controls(locked: bool) -> Vec<Row> {
     if locked {
         let label = t!("Изменить цвета", "Edit colors", ar: "تعديل الألوان", ja: "色を編集", pt: "Editar cores", zh: "编辑颜色", cs: "Upravit barvy", es: "Editar colores", de: "Farben ändern", fr: "Modifier les couleurs", tr: "Renkleri düzenle", tw: "編輯色彩", ko: "색상 편집", uk: "Змінити кольори");
         let hint = original_hint();
         return vec![Row::Info(label.into(), hint.into())];
     }
-    vec![Row::Swatches(0), Row::Swatches(1), Row::Item(t!("Вернуть цвета темы", "Back to the theme's colors", ar: "العودة إلى ألوان السمة", ja: "テーマの色に戻す", pt: "Voltar às cores do tema", zh: "恢复主题颜色", cs: "Obnovit barvy motivu", es: "Volver a los colores del tema", de: "Zurück zu den Farben des Designs", fr: "Rétablir les couleurs du thème", tr: "Temanın renklerine dön", tw: "還原為佈景主題色彩", ko: "테마 색상으로 되돌리기", uk: "Повернути кольори теми").into(), String::new(), Cmd::ResetColors)]
+    vec![Row::Swatches(0), Row::Swatches(1), wallpaper_toggle(), Row::Item(t!("Вернуть цвета темы", "Back to the theme's colors", ar: "العودة إلى ألوان السمة", ja: "テーマの色に戻す", pt: "Voltar às cores do tema", zh: "恢复主题颜色", cs: "Obnovit barvy motivu", es: "Volver a los colores del tema", de: "Zurück zu den Farben des Designs", fr: "Rétablir les couleurs du thème", tr: "Temanın renklerine dön", tw: "還原為佈景主題色彩", ko: "테마 색상으로 되돌리기", uk: "Повернути кольори теми").into(), String::new(), Cmd::ResetColors)]
 }
 
 pub(crate) fn rows() -> Vec<Row> {
@@ -30,7 +35,7 @@ fn update(rows: &mut Vec<Row>, locked: bool) -> bool {
     let Some(i) = rows.iter().position(|r| matches!(r, Row::Header(s) if s == heading())) else { return false };
     let start = i + 1;
     let count = match &rows[start..] {
-        [Row::Swatches(0), Row::Swatches(1), Row::Item(_, _, Cmd::ResetColors), ..] if locked => 3,
+        [Row::Swatches(0), Row::Swatches(1), Row::Toggle { .. }, Row::Item(_, _, Cmd::ResetColors), ..] if locked => 4,
         [Row::Info(..), ..] if !locked => 1,
         _ => return false,
     };
@@ -64,7 +69,7 @@ mod tests {
         let n = page.len();
         assert!(update(&mut page, true));
         assert!(!update(&mut page, true));
-        assert_eq!(page.len(), n - 2);
+        assert_eq!(page.len(), n - 3);
         assert!(!page.iter().any(|r| matches!(r, Row::Swatches(_) | Row::Item(_, _, Cmd::ResetColors))));
         assert!(page.iter().any(|r| matches!(r, Row::Info(..))));
         assert!(update(&mut page, false));
