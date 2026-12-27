@@ -182,6 +182,8 @@ pub(super) unsafe fn on_lbuttondown(hwnd: HWND, lp: LPARAM) -> LRESULT {
                 if sys::set_hkcu_dword(k, n, v) {
                     if k == PERSONALIZE {
                         sys::announce_theme();
+                    } else if k == r"Software\Microsoft\Windows\DWM" && n == "ColorPrevalence" {
+                        winrust_common::style::titlebar::set_enabled(v == 1);
                     } else if k == ext::INET {
                         ext::proxy_changed();
                     }

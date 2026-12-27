@@ -19,6 +19,7 @@ mod palette;
 mod screens;
 mod storage;
 mod themes;
+pub mod titlebar;
 mod windows_looks;
 mod classic;
 pub use classic::finish;
@@ -225,6 +226,7 @@ pub fn set_style(s: Style) {
 /// Notify windows after the effective look changes.
 pub fn broadcast() {
     crate::terminal::sync();
+    titlebar::sync();
     unsafe { PostMessageW(HWND_BROADCAST, msg(), 0, 0) };
 }
 
