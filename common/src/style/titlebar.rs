@@ -1,5 +1,5 @@
 //! "Accent color on title bars": keeps the DWM title bar colour equal to the WinRust accent.
-//! The first change saves the original DWM values under `HKCU\Software\WinRust\TitlebarAccent` (never overwritten),
+//! The first change saves the original DWM (and Explorer `AccentColorMenu`) values under `HKCU\Software\WinRust\TitlebarAccent` (never overwritten),
 //! `restore()` puts them back on uninstall. `AccentColorInactive` is left alone, so inactive windows stay muted.
 
 use crate::reg;
@@ -8,8 +8,16 @@ use windows_sys::Win32::UI::WindowsAndMessaging::{HWND_BROADCAST, SMTO_ABORTIFHU
 const DWM: &str = r"HKCU\Software\Microsoft\Windows\DWM";
 const BACKUP: &str = r"HKCU\Software\WinRust\TitlebarAccent";
 const WM_DWMCOLORIZATIONCOLORCHANGED: u32 = 0x0320;
-/// The DWM values this module writes (`ColorPrevalence` is the user's own toggle).
-const NAMES: [&str; 4] = ["ColorPrevalence", "AccentColor", "ColorizationColor", "ColorizationAfterglow"];
+const EXPLORER: &str = r"HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\Accent";
+/// Every value this module may change: (backup name, key, value name). `ColorPrevalence` is the user's own toggle.
+/// Windows 10 rebuilds the DWM colours from `AccentColorMenu` on the broadcast, so it is written along with them.
+const ITEMS: [(&str, &str, &str); 5] = [
+    ("ColorPrevalence", DWM, "ColorPrevalence"),
+    ("AccentColor", DWM, "AccentColor"),
+    ("ColorizationColor", DWM, "ColorizationColor"),
+    ("ColorizationAfterglow", DWM, "ColorizationAfterglow"),
+    ("AccentColorMenu", EXPLORER, "AccentColorMenu"),
+];
 
 /// `AccentColor`: ABGR `0xFFBBGGRR`, which is a COLORREF with the alpha byte set.
 fn abgr(c: u32) -> u32 {
@@ -39,12 +47,12 @@ fn enabled() -> bool {
     reg::get_dword(DWM, "ColorPrevalence") == Some(1)
 }
 
+/// Saves each original once; a value that already has a backup (also one from an older version) is left as it is.
 fn backup() {
-    if reg::get_text(BACKUP, "Saved").is_some() {
-        return;
-    }
-    for n in NAMES {
-        reg::set_text(BACKUP, n, &encode(reg::get_dword(DWM, n)));
+    for (id, key, name) in ITEMS {
+        if reg::get_text(BACKUP, id).is_none() {
+            reg::set_text(BACKUP, id, &encode(reg::get_dword(key, name)));
+        }
     }
     reg::set_text(BACKUP, "Saved", "1");
 }
@@ -58,24 +66,27 @@ fn announce() {
     }
 }
 
-fn put(name: &str, v: u32) -> bool {
-    reg::get_dword(DWM, name) == Some(v) || reg::set_dword(DWM, name, v)
+/// Writes `v` unless it is there already; true when the value changed.
+fn put(key: &str, name: &str, v: u32) -> bool {
+    reg::get_dword(key, name) != Some(v) && reg::set_dword(key, name, v)
 }
 
-/// Writes the current WinRust accent into the DWM values while the title bar toggle is on.
+/// Writes the current WinRust accent into the system accent values while the title bar toggle is on.
 pub fn sync() {
     if !enabled() {
         return;
     }
     backup();
     let c = super::pal().accent;
-    let changed = [("AccentColor", abgr(c)), ("ColorizationColor", argb(c)), ("ColorizationAfterglow", argb(c))]
-        .into_iter()
-        .map(|(n, v)| {
-            let same = reg::get_dword(DWM, n) == Some(v);
-            put(n, v) && !same
-        })
-        .fold(false, |a, b| a | b);
+    // the Explorer value first: Windows reads it when the broadcast arrives
+    let changed = [
+        (EXPLORER, "AccentColorMenu", abgr(c)),
+        (DWM, "AccentColor", abgr(c)),
+        (DWM, "ColorizationColor", argb(c)),
+        (DWM, "ColorizationAfterglow", argb(c)),
+    ]
+    .into_iter()
+    .fold(false, |acc, (k, n, v)| put(k, n, v) | acc);
     if changed {
         announce();
     }
@@ -85,7 +96,7 @@ pub fn sync() {
 pub fn set_enabled(on: bool) {
     if on {
         backup();
-        put("ColorPrevalence", 1);
+        put(DWM, "ColorPrevalence", 1);
         sync();
     } else {
         put_back(false);
@@ -94,16 +105,16 @@ pub fn set_enabled(on: bool) {
 }
 
 fn put_back(prevalence: bool) {
-    for n in NAMES {
-        if n == "ColorPrevalence" && !prevalence {
+    for (id, key, name) in ITEMS {
+        if id == "ColorPrevalence" && !prevalence {
             continue;
         }
-        match reg::get_text(BACKUP, n).and_then(|s| decode(&s)) {
+        match reg::get_text(BACKUP, id).and_then(|s| decode(&s)) {
             Some(Some(v)) => {
-                reg::set_dword(DWM, n, v);
+                reg::set_dword(key, name, v);
             }
             Some(None) => {
-                reg::delete_value(DWM, n);
+                reg::delete_value(key, name);
             }
             None => {}
         }
