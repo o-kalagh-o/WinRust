@@ -18,7 +18,7 @@ Use it with `#[macro_use] extern crate winrust_common;` at the crate root.
 | Path under `src/` | What |
 |---|---|
 | `lib.rs`, `i18n.rs` | crate root, i18n macros, `Lang` / `lang.txt` switching, `utf8_console`, shared small helpers |
-| `style/` | UI style (`style.txt`), cache, bar/palette/glass/themes/backdrop/fonts, light or dark popup menus, Windows-looks colours, the 98 / 7 bevels and gloss (`mod.rs`, `storage.rs`, `cache.rs`, `bar.rs`, `palette.rs`, `glass.rs`, `themes.rs`, `backdrop.rs`, `corners.rs`, `fonts.rs`, `menus.rs`, `windows_looks.rs`, `classic.rs`). `style()` is what this program shows (`own.rs`: rust-explorer can have its own), `bar_style()` what the bar shows |
+| `style/` | UI style (`style.txt`), cache, bar/palette/glass/themes/backdrop/fonts, light or dark popup menus, Windows-looks colours, the 98 / 7 bevels and gloss, title bar and wallpaper accent (`mod.rs`, `storage.rs`, `cache.rs`, `bar.rs`, `palette.rs`, `glass.rs`, `themes.rs`, `backdrop.rs`, `corners.rs`, `fonts.rs`, `menus.rs`, `windows_looks.rs`, `classic.rs`, `titlebar.rs`, `wallpaper_accent.rs`). `style()` is what this program shows (`own.rs`: rust-explorer can have its own), `bar_style()` what the bar shows |
 | `shortcuts/` | centralized keyboard shortcut registry (`%APPDATA%\WinRust\shortcuts.txt`), `get`/`cached`/`reload`, conflict checks (`mod.rs`, `catalog.rs`, `store.rs`). Guide: `docs/agents/shortcuts.md` |
 | `install/`, `store/` | WinRust install/update/stale-copy helpers (`install/{mod,updates,stale}.rs`) and Store package index/install (`store/{mod,index,install}.rs`) |
 | `reg.rs`, `startup.rs`, `svc.rs`, `proc.rs` | registry, Run/StartupApproved helpers, services, processes without starting `reg.exe` / `sc.exe` / PowerShell |
@@ -43,6 +43,8 @@ Use it with `#[macro_use] extern crate winrust_common;` at the crate root.
 | `edits.rs` | Ctrl+Backspace for a plain `EDIT` field, which would type a small box instead |
 | `brightness.rs` | brightness of the built-in panel |
 | `adaptive_brightness.rs` | Windows adaptive brightness (`SUB_VIDEO` / `ADAPTBRIGHT`) read, write, and per-scheme uninstall restore |
+| `style/titlebar.rs` | "Accent color on title bars": while `DWM\ColorPrevalence` is 1, `style::broadcast()` calls `sync()`, which writes the WinRust accent to `DWM` (`AccentColor` ABGR, `ColorizationColor`/`ColorizationAfterglow` ARGB) and `Explorer\Accent\AccentColorMenu`, then broadcasts `WM_DWMCOLORIZATIONCOLORCHANGED` and `ImmersiveColorSet`. The first write saves Windows' values once under `HKCU\Software\WinRust\TitlebarAccent`; `restore()` (rust-settings uninstall) puts them back. `set_enabled` is the switch in Personalization |
+| `style/wallpaper_accent.rs` | "Accent color from wallpaper" (`wallpaper-accent.txt`): the wallpaper's dominant vivid colour (`pick`, pure, tested) becomes the accent override; `watch()` (the bar) follows SPI_SETDESKWALLPAPER pokes and polls the picture and TranscodedWallpaper every 4 s while on |
 | `bt/` | Bluetooth audio endpoint matching across locales, Core Audio / Kernel Streaming connect & disconnect, and CoD-guarded `bluetoothapis.dll` audio service activation (`mod.rs`, `audio.rs`, `service.rs`) |
 | `hdr.rs` | HDR of one display (`state`, `set`) or of all of them at once (`toggle`) |
 | `mem.rs`, `eco.rs`, `calm.rs`, `shell_block.rs`, `audio.rs`, `utf16.rs` | memory lists, efficiency mode (busy programs during a game; minimized programs), shell-process block guard (topbar + rtaskmgr), Core Audio (feature `audio`), UTF-16 rules |

@@ -91,7 +91,6 @@ pub(crate) const EXPLORER_GONE: u32 = WM_APP + 24; // posted by watch_explorer: 
 pub(crate) const CLOSE_HOST: u32 = WM_APP + 27; // sent by close_bar: wp 0 = release host for Explorer, 1 = restore after rollback
 pub(crate) const HOST_TIMER: usize = 48; // tray host gone with explorer: is the new explorer the shell yet (host_back)
 pub(crate) const EJECT_TIMER: usize = 60; // USB removal: deferred Safely Remove leftover prune (not FLASH_TIMER=47)
-pub(crate) const SNIP: u32 = WM_APP + 13; // posted by the keyboard hook: PrtSc / Win+Shift+S with no explorer to handle them
 pub(crate) static EXPLORER_UP: AtomicBool = AtomicBool::new(true); // explorer's taskbar exists (it handles PrtSc itself then); refreshed by the bar
 /// Windows' own Win+Space switcher lives in Explorer (#400: seen as the shell with no taskbar but ours).
 pub(crate) fn system_switcher() -> bool {
@@ -136,8 +135,8 @@ pub(crate) struct Cds {
 }
 /// The bar's small settings: a number in a file of its own, 0 = the default. Read once, the paint code asks for them all the time.
 #[derive(Clone, Copy)]
-pub(crate) enum Opt { NoSearch, NoTaskView, NoGear, StartFirst, Keyboard, BigAltTab, HideDelay, SearchPill, FontPct, NoToasts, CpuWidget, MemWidget, NoStore, NoAltHover, MenuClick, OwnMonitor, PrtScRegion, NoKill, NeverCombine, PreviewGlass, AppIconPx, Island, IslandNotch, IslandSlim, NetWidget, NoSnip, FitContent, IslandKeepOpen, IndicatorStyle, StartGrid, StartWin7, NoDiscordCount, IslandRest, IslandQuiet, StartAll, ShotAlways, ShotNoClip, ShotNoFile, ShotFormat, ShotQuality, ShotKey, GroupClick, NoDragSnap, TrayIconPx, GpuWidget, RecycleBin, NoLang, NoStartPins, NoIconContrast, Spacing, PowerOrder, MidNew, CompactStats, IslandStats, IslandSpeed, IslandDelay, IslandFullscreen, FloatDock, StartRecent, NoMenuHints, DragCancel, NavigationIconPx, RecNoSound, SecondNoStart, SecondNoPins, SecondNoTray, SecondNoClock, SecondNoWidgets, HideTrayIcons, Attention, NoStartSearch, ShotLens, ColorRgb, ShotHint, IslandAlertSize, DimIdle, DimStrength, DimDelay, NoNet, NoSound, NoClock, WheelWindow, NoChargeAnim, StartProgram, PrtScWindows, PreviewDelay, DockSpace, SideTitles, NoLowBattery, RecMic, IslandAllScreens, AltTabPointer, NoEmoji, FlatBar, SystemIcons, HideStartPower, NoDeviceBattery, NoVolKeys, WheelVolIcon, HideSlide, SecondNoSearch, NoPowerConfirm, StartLogo, ClassicFlyouts, CalClock, CalNoReminders, CalNoNotifs, ShotAutoCopy, NoBarHibernate, OpenHere, JoinCopies, NoWinNum, IslandOpacity, IslandNoOpen, CalJump, WheelBright }
-pub(crate) const OPTS: [(Opt, &str); 116] = [
+pub(crate) enum Opt { NoSearch, NoTaskView, NoGear, StartFirst, Keyboard, BigAltTab, HideDelay, SearchPill, FontPct, NoToasts, CpuWidget, MemWidget, NoStore, NoAltHover, MenuClick, OwnMonitor, NoKill, NeverCombine, PreviewGlass, AppIconPx, Island, IslandNotch, IslandSlim, NetWidget, FitContent, IslandKeepOpen, IndicatorStyle, StartGrid, StartWin7, NoDiscordCount, IslandRest, IslandQuiet, StartAll, GroupClick, NoDragSnap, TrayIconPx, GpuWidget, RecycleBin, NoLang, NoStartPins, NoIconContrast, Spacing, PowerOrder, MidNew, CompactStats, IslandStats, IslandSpeed, IslandDelay, IslandFullscreen, FloatDock, StartRecent, NoMenuHints, DragCancel, NavigationIconPx, SecondNoStart, SecondNoPins, SecondNoTray, SecondNoClock, SecondNoWidgets, HideTrayIcons, Attention, NoStartSearch, IslandAlertSize, DimIdle, DimStrength, DimDelay, NoNet, NoSound, NoClock, WheelWindow, NoChargeAnim, StartProgram, PreviewDelay, DockSpace, SideTitles, NoLowBattery, IslandAllScreens, AltTabPointer, NoEmoji, FlatBar, SystemIcons, HideStartPower, NoDeviceBattery, NoVolKeys, WheelVolIcon, HideSlide, SecondNoSearch, NoPowerConfirm, StartLogo, ClassicFlyouts, CalClock, CalNoReminders, CalNoNotifs, NoBarHibernate, OpenHere, JoinCopies, NoWinNum, IslandOpacity, IslandNoOpen, CalJump, WheelBright, ShowDesktop }
+pub(crate) const OPTS: [(Opt, &str); 102] = [
     (Opt::NoSearch, "topbar-no-search.txt"),
     (Opt::NoTaskView, "topbar-no-taskview.txt"),
     (Opt::NoGear, "topbar-no-gear.txt"),
@@ -154,7 +153,6 @@ pub(crate) const OPTS: [(Opt, &str); 116] = [
     (Opt::NoAltHover, "topbar-no-alttab-hover.txt"),
     (Opt::MenuClick, "topbar-menu-click.txt"),
     (Opt::OwnMonitor, "topbar-own-monitor.txt"),
-    (Opt::PrtScRegion, "topbar-prtsc-region.txt"),
     (Opt::NoKill, "topbar-no-kill.txt"),
     (Opt::NeverCombine, "topbar-never-combine.txt"),
     (Opt::PreviewGlass, "topbar-preview-glass.txt"),
@@ -163,7 +161,6 @@ pub(crate) const OPTS: [(Opt, &str); 116] = [
     (Opt::IslandNotch, "topbar-island-notch.txt"), // 1: hangs from the top edge like a notch instead of floating
     (Opt::IslandSlim, "topbar-island-slim.txt"), // 1: folds into a thin line when nothing is going on
     (Opt::NetWidget, "topbar-widget-network.txt"), // download and upload speed (#507): 0 off, 1 auto, 2 MB/s, 3 Mb/s
-    (Opt::NoSnip, "topbar-no-snip.txt"), // 1: Win+Shift+S / PrtSc reach Windows and other capture tools
     (Opt::FitContent, "topbar-fit-content.txt"),
     (Opt::IslandKeepOpen, "topbar-island-keep-open.txt"),
     (Opt::IndicatorStyle, "topbar-indicator-style.txt"), // the running-app mark: 0 pill, 1 dot, 2 wide line, 3 none
@@ -173,12 +170,6 @@ pub(crate) const OPTS: [(Opt, &str); 116] = [
     (Opt::IslandRest, "topbar-island-rest.txt"), // what is left of the island at rest: 0 a tiny line, 1 nothing, 2 a pill with the clock
     (Opt::IslandQuiet, "topbar-island-quiet.txt"), // 0 follows the island as before, 1 off, 2 on even without the resting pill
     (Opt::StartAll, "topbar-start-all-shortcuts.txt"), // 1: Start lists every shortcut, not only what Windows' own Start lists
-    (Opt::ShotAlways, "topbar-shot-always.txt"),
-    (Opt::ShotNoClip, "topbar-shot-no-clipboard.txt"),
-    (Opt::ShotNoFile, "topbar-shot-no-file.txt"),
-    (Opt::ShotFormat, "topbar-shot-format.txt"),
-    (Opt::ShotQuality, "topbar-shot-quality.txt"),
-    (Opt::ShotKey, "topbar-shot-key.txt"),
     (Opt::GroupClick, "topbar-group-click.txt"), // grouped button left-click: 0 default, 1 last active (minimize), 2 last active (cycle)
     (Opt::NoDragSnap, "topbar-no-drag-snap.txt"), // 1: dropping a window on a screen edge leaves it as it is (#936)
     (Opt::TrayIconPx, "topbar-tray-icon-px.txt"), // tray icon size, 0 = 16 (#615)
@@ -200,7 +191,6 @@ pub(crate) const OPTS: [(Opt, &str); 116] = [
     (Opt::NoMenuHints, "topbar-no-menu-hints.txt"), // 1: the bar's right-click menu keeps its shortcut hints (Win+D and friends) to itself
     (Opt::DragCancel, "topbar-drag-cancel.txt"), // a drag over the bar is cancelled by: 0 the right button (the default), 1 the middle button, 2 never
     (Opt::NavigationIconPx, "topbar-navigation-icon-px.txt"), // taskbar buttons; 0 follows Icons
-    (Opt::RecNoSound, "topbar-record-no-sound.txt"), // 1: screen recordings are silent
     (Opt::SecondNoStart, "topbar-second-no-start.txt"), // 1: the second screens' bars have no Start button
     (Opt::SecondNoPins, "topbar-second-no-pins.txt"), // 1: the second screens' bars show no pinned apps that are not running
     (Opt::SecondNoTray, "topbar-second-no-tray.txt"), // 1: the second screens' bars have no tray icons or overflow button
@@ -209,9 +199,6 @@ pub(crate) const OPTS: [(Opt, &str); 116] = [
     (Opt::HideTrayIcons, "topbar-hide-tray-icons.txt"), // the tray icons to hide, one exe name or GUID per line (not a number like the others)
     (Opt::Attention, "topbar-attention.txt"),
     (Opt::NoStartSearch, "topbar-no-start-search.txt"),
-    (Opt::ShotLens, "topbar-shot-lens.txt"),
-    (Opt::ColorRgb, "topbar-shot-color-rgb.txt"),
-    (Opt::ShotHint, "topbar-shot-hint.txt"),
     (Opt::IslandAlertSize, "topbar-island-alert-size.txt"),
     (Opt::DimIdle, "topbar-dim-idle.txt"), (Opt::DimStrength, "topbar-dim-strength.txt"), (Opt::DimDelay, "topbar-dim-delay.txt"),
     (Opt::NoNet, "topbar-no-network.txt"), // 1: no network icon in the system group; the volume icon opens the same panel
@@ -220,12 +207,10 @@ pub(crate) const OPTS: [(Opt, &str); 116] = [
     (Opt::WheelWindow, "topbar-wheel-window.txt"), // 1: the wheel over an app's button minimizes, restores and maximizes its window (#1927)
     (Opt::NoChargeAnim, "topbar-no-charge-animation.txt"), // 1: the battery stands still while charging, its level with a bolt (#1508)
     (Opt::StartProgram, "topbar-start-program.txt"), // the program Start opens instead of ours, a command line (not a number like the others)
-    (Opt::PrtScWindows, "topbar-prtsc-windows.txt"), // 1: PrtSc opens Windows' Snipping Tool instead of our own capture (#1054)
     (Opt::PreviewDelay, "topbar-preview-delay.txt"), // how long the pointer rests on a button before its previews or tip: 0 normal, 1 short, 2 long (#1644)
     (Opt::DockSpace, "topbar-dock-space.txt"), // 1: windows stop above the floating dock instead of reaching under it (#1604)
     (Opt::SideTitles, "topbar-side-titles.txt"), // 1: a bar on the left or right is wide, one row with the title per window (#1500)
     (Opt::NoLowBattery, "topbar-no-low-battery.txt"),
-    (Opt::RecMic, "topbar-record-mic.txt"), // 1: screen recordings have the microphone too
     (Opt::IslandAllScreens, "topbar-island-all-screens.txt"),
     (Opt::AltTabPointer, "topbar-alttab-pointer.txt"), // 1: per-monitor Alt+Tab takes the mouse pointer's monitor, not the active window's
     (Opt::NoEmoji, "topbar-no-emoji.txt"), // 1: Win+. / Win+; reach Windows' own emoji picker instead of ours (#2775)
@@ -242,7 +227,6 @@ pub(crate) const OPTS: [(Opt, &str); 116] = [
     (Opt::CalClock, "topbar-cal-clock.txt"), // 1: large live digital clock with seconds in Calendar flyout (#2709)
     (Opt::CalNoReminders, "topbar-cal-no-reminders.txt"), // 1: hide Reminders section in Calendar flyout (#2709)
     (Opt::CalNoNotifs, "topbar-cal-no-notifs.txt"), // 1: hide Notifications section in Calendar flyout (#2709)
-    (Opt::ShotAutoCopy, "topbar-shot-autocopy.txt"), // 1: auto-copy captures and show an edit notice
     (Opt::NoBarHibernate, "topbar-no-bar-hibernate.txt"), // 1: hide Hibernate from the taskbar power pill (#3276)
     (Opt::OpenHere, "topbar-open-here.txt"), // an app clicked on a bar comes to that bar's monitor: 0 never, 1 when it is opened, 2 also when it runs already
     (Opt::JoinCopies, "topbar-join-copies.txt"), // 1: another copy of a pinned program joins its pin
@@ -250,6 +234,7 @@ pub(crate) const OPTS: [(Opt, &str); 116] = [
     (Opt::IslandOpacity, "topbar-island-opacity.txt"), // 0: follow taskbar; 1..=101: explicit 0..=100%
     (Opt::IslandNoOpen, "topbar-island-no-open.txt"), // 1: a click on the track in the island does not open its player
     (Opt::CalJump, "topbar-cal-jump.txt"), (Opt::WheelBright, "topbar-wheel-brightness.txt"), // 1: calendar months jump; 1: wheel on left/top half adjusts brightness (#3271)
+    (Opt::ShowDesktop, "topbar-show-desktop.txt"), // 1: the slim Show desktop strip right of the clock in every style (always on in Windows 7)
 ];
 thread_local! {
     pub(crate) static HOST: Cell<HWND> = const { Cell::new(null_mut()) };

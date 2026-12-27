@@ -11,20 +11,18 @@ pub(crate) enum TopbarView {
     Position,
     Buttons,
     Windows,
-    Shots,
     Clock,
     More,
     Enhancements,
     BarMenu,
 }
 
-const VIEWS: [TopbarView; 9] = [
+const VIEWS: [TopbarView; 8] = [
     TopbarView::Taskbar,
     TopbarView::Island,
     TopbarView::Position,
     TopbarView::Buttons,
     TopbarView::Windows,
-    TopbarView::Shots,
     TopbarView::Clock,
     TopbarView::More,
     TopbarView::Enhancements,
@@ -75,9 +73,6 @@ fn card_meta(v: TopbarView) -> (&'static str, u32, String, String) {
         TopbarView::Windows => ("\u{E7F4}", rgb(88, 86, 214),
             t!("Окна и уведомления", "Windows & alerts", ar: "النوافذ والتنبيهات", ja: "ウィンドウと通知", pt: "Janelas e alertas", zh: "窗口与通知", es: "Ventanas y avisos", tw: "視窗與通知", uk: "Вікна та сповіщення", fr: "Fenêtres et alertes", de: "Fenster und Hinweise", tr: "Pencereler ve uyarılar", pl: "Okna i alerty").into(),
             t!("Мониторы, превью, колесо мыши, Alt+Tab и уведомления.", "Monitors, previews, wheel, Alt+Tab and notifications.", ar: "الشاشات، والمعاينات، والعجلة، وAlt+Tab، والإعلامات.", zh: "多显示器、预览、滚轮、Alt+Tab 与通知。", tw: "多顯示器、預覽、滾輪、Alt+Tab 與通知。", es: "Monitores, vistas previas, rueda, Alt+Tab y avisos.", ja: "モニター・プレビュー・ホイール・Alt+Tab・通知。", pt: "Monitores, prévias, roda, Alt+Tab e notificações.", uk: "Монітори, прев’ю, коліщатко, Alt+Tab і сповіщення.", fr: "Écrans, aperçus, molette, Alt+Tab et notifications.", de: "Monitore, Vorschauen, Mausrad, Alt+Tab und Benachrichtigungen.", tr: "Ekranlar, önizlemeler, tekerlek, Alt+Tab ve bildirimler.", pl: "Monitory, podglądy, kółko, Alt+Tab i powiadomienia.").into()),
-        TopbarView::Shots => ("\u{E722}", rgb(255, 55, 95),
-            t!("Снимки экрана", "Screenshots", ar: "لقطات الشاشة", ja: "スクリーンショット", pt: "Capturas de tela", zh: "截图与录屏", es: "Capturas", tw: "螢幕擷取", uk: "Знімки екрана", fr: "Captures d’écran", de: "Bildschirmfotos", tr: "Ekran görüntüleri", pl: "Zrzuty ekranu").into(),
-            t!("PrtSc, лупа, формат и запись звука.", "PrtSc hotkey, magnifier, format and sound recording.", ar: "مفتاح اختصار PrtSc، والمكبّر، والتنسيق، وتسجيل الصوت.", zh: "PrtSc 快捷键、放大镜、格式与录音。", tw: "PrtSc 快速鍵、放大鏡、格式與錄音。", es: "PrtSc, lupa, formato y grabación de audio.", ja: "PrtSc・拡大鏡・形式・録音。", pt: "PrtSc, lupa, formato e gravação de áudio.", uk: "PrtSc, лупа, формат і запис звуку.", fr: "Touche Impr. écran, loupe, format et enregistrement du son.", de: "Druck-Taste, Lupe, Format und Tonaufnahme.", tr: "PrtSc tuşu, büyüteç, biçim ve ses kaydı.", pl: "Klawisz PrtSc, lupa, format i nagrywanie dźwięku.").into()),
         TopbarView::Clock => ("\u{E823}", rgb(48, 209, 88),
             t!("Часы", "Clock", ar: "الساعة", ja: "時計", pt: "Relógio", zh: "时钟", es: "Reloj", tw: "時鐘", uk: "Годинник", fr: "Horloge", de: "Uhr", tr: "Saat", pl: "Zegar").into(),
             t!("Время 12/24 ч, дата, секунды, день и номер недели.", "12/24 h time, date format, seconds, weekday and week.", ar: "وقت 12/24 ساعة، وتنسيق التاريخ، والثواني، ويوم الأسبوع، والأسبوع.", zh: "12/24 小时制、日期格式、秒数、星期与周数。", tw: "12/24 小時制、日期格式、秒數、星期與週數。", es: "Hora 12/24 h, fecha, segundos, día y semana.", ja: "12/24時間・日付・秒・曜日・週番号。", pt: "Hora 12/24 h, data, segundos, dia e semana.", uk: "Час 12/24 год, дата, секунди, день і номер тижня.", fr: "Heure sur 12 ou 24 h, format de date, secondes, jour et semaine.", de: "12/24-Stunden-Zeit, Datumsformat, Sekunden, Wochentag und Woche.", tr: "12/24 saat, tarih biçimi, saniye, gün ve hafta.", pl: "Czas 12/24 h, format daty, sekundy, dzień i numer tygodnia.").into()),
@@ -91,7 +86,7 @@ fn card_meta(v: TopbarView) -> (&'static str, u32, String, String) {
 }
 
 pub(crate) fn subtitle() -> &'static str {
-    t!("Настройте панель задач, остров, кнопки, снимки и часы.", "Configure the taskbar, Dynamic Island, buttons, screenshots and clock.", ar: "تكوين شريط المهام، وDynamic Island، والأزرار، ولقطات الشاشة، والساعة.", zh: "配置任务栏、灵动岛、按钮、截图与时钟。", tw: "設定工作列、動態島、按鈕、螢幕擷取與時鐘。", es: "Configura la barra, Isla dinámica, botones, capturas y reloj.", ja: "タスクバー・アイランド・ボタン・スクリーンショット・時計を設定します。", pt: "Configure a barra, Ilha dinâmica, botões, capturas e relógio.", uk: "Налаштуйте панель, острів, кнопки, знімки й годинник.", fr: "Réglez la barre des tâches, la Dynamic Island, les boutons, les captures d’écran et l’horloge.", de: "Taskleiste, Dynamic Island, Schaltflächen, Bildschirmfotos und Uhr einrichten.", tr: "Görev çubuğunu, Dynamic Island'ı, düğmeleri, ekran görüntülerini ve saati ayarla.", pl: "Skonfiguruj pasek zadań, Dynamiczną wyspę, przyciski, zrzuty ekranu i zegar.")
+    t!("Настройте панель задач, остров, кнопки и часы.", "Configure the taskbar, Dynamic Island, buttons and clock.", ar: "تكوين شريط المهام، وDynamic Island، والأزرار، والساعة.", zh: "配置任务栏、灵动岛、按钮与时钟。", tw: "設定工作列、動態島、按鈕與時鐘。", es: "Configura la barra, Isla dinámica, botones y reloj.", ja: "タスクバー・アイランド・ボタン・時計を設定します。", pt: "Configure a barra, Ilha dinâmica, botões e relógio.", uk: "Налаштуйте панель, острів, кнопки й годинник.", fr: "Réglez la barre des tâches, la Dynamic Island, les boutons et l’horloge.", de: "Taskleiste, Dynamic Island, Schaltflächen und Uhr einrichten.", tr: "Görev çubuğunu, Dynamic Island'ı, düğmeleri ve saati ayarla.", pl: "Skonfiguruj pasek zadań, Dynamiczną wyspę, przyciski i zegar.")
 }
 
 pub(crate) fn page_title() -> String {

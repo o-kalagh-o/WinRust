@@ -53,6 +53,12 @@ pub(crate) fn showdesk_w() -> i32 {
     12
 }
 
+/// The slim Show desktop strip right of the clock: always in the Windows 7 looks, in the others when switched on
+/// (WinRust Settings > Topbar, `topbar-show-desktop.txt`). Not on a side bar or on the dock, which has its corner.
+pub(crate) fn showdesk_on() -> bool {
+    (win7() || opt(Opt::ShowDesktop) != 0) && !vert() && !mac_dock()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -149,7 +149,7 @@ pub(super) unsafe fn on_input(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) {
             add_volume(2 * steps); // wheel anywhere else on the bar = volume
             press(VOL_I); // the speaker flashes so it is clear what the wheel changed
             KillTimer(hwnd, 2);
-            if !fly::any_open() && show_tip(vol_tip(), tip_cx(&bar_layout(hwnd), VOL_I), false) {
+            if !fly::any_open() && show_tip(vol_tip(), tip_cx(&bar_layout(hwnd), VOL_I)) {
                 SetTimer(hwnd, 6, 1200, None); // and the level shows above it for a moment
             }
             InvalidateRect(hwnd, null(), 0);

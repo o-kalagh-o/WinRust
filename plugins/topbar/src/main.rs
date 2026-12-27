@@ -25,8 +25,6 @@ extern crate winrust_common;
 use winrust_common as i18n;
 use winrust_common::style::{Style, card, icon_ink, on_accent, pal, rgb, style, ui_face};
 mod app_icon; // the app-icon size rule, pure so it can be tested on any host
-mod clip;
-mod rec; // screen recording into an MP4 file
 mod icon_contrast;
 mod system_theme;
 mod widgets; // the mods' widgets on the bar
@@ -47,10 +45,6 @@ mod link; // the network icon's state: which connection is in use (pure, tested 
 mod status;
 mod devbat; // the battery of connected mice, headsets and controllers
 mod run;
-mod snip; // which capture hotkey the bar owns (pure: host-tested)
-mod shotcfg; // screenshot settings and names (pure: host-tested)
-mod shotup; // litterbox upload (pure: host-tested)
-mod shot;
 mod lang;
 mod settings;
 mod shared; // the look files other programs may write
@@ -156,7 +150,7 @@ use layout_state::*;
 use bar_click::*;
 use bar_proc::*;
 pub(crate) use startup::{apply_main_scale, main_bar_scale};
-use {tray::*, link::*, status::*, run::*, shot::*, lang::*, settings::*};
+use {tray::*, link::*, status::*, run::*, lang::*, settings::*};
 use grouping::{group_key, is_host};
 use windows::{
     Win32::{

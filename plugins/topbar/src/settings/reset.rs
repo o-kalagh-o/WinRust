@@ -4,7 +4,7 @@ use super::*;
 
 pub(super) unsafe fn reset_section(h: HWND, s: usize) {
     use i18n::style::{self as st, Style};
-    if bar_settings_locked() && s != 7 {
+    if bar_settings_locked() && s != 6 {
         RESET_ARMED.set(false);
         InvalidateRect(h, null(), 0);
         return; // the policy forbids changing bar settings: their reset too, as in `activate`
@@ -64,10 +64,6 @@ pub(super) unsafe fn reset_section(h: HWND, s: usize) {
             island::update();
         }
         6 => {
-            crate::clip::toolbar::reset();
-            off!(Opt::NoSnip, Opt::ShotAlways, Opt::PrtScRegion, Opt::PrtScWindows, Opt::ShotNoClip, Opt::ShotNoFile, Opt::ShotFormat, Opt::ShotQuality, Opt::ShotKey, Opt::ShotLens, Opt::ColorRgb, Opt::ShotHint, Opt::ShotAutoCopy, Opt::RecNoSound, Opt::RecMic);
-        }
-        7 => {
             // the default is Windows' own display language: the choice file goes away, the reload follows Windows
             if let Some(f) = std::env::var_os("ProgramData").map(|p| std::path::PathBuf::from(p).join("WinRust").join("lang.txt")) {
                 _ = std::fs::remove_file(f);
@@ -76,15 +72,15 @@ pub(super) unsafe fn reset_section(h: HWND, s: usize) {
             InvalidateRect(BAR.load(Relaxed) as HWND, null(), 0);
         }
         // the Bar menu section: its order, lock and hints, nothing else
-        9 => {
+        8 => {
             _ = std::fs::remove_file(crate::barmenu::file());
             _ = std::fs::remove_file(crate::arrange::lock_file());
             crate::arrange::LOCK.store(0xFF, Relaxed);
             off!(Opt::NoMenuHints);
         }
-        10 => {
+        9 => {
             clock_format::reset();
-            off!(Opt::NoClock, Opt::CalClock, Opt::CalNoReminders, Opt::CalNoNotifs, Opt::CalJump);
+            off!(Opt::NoClock, Opt::CalClock, Opt::CalNoReminders, Opt::CalNoNotifs, Opt::CalJump, Opt::ShowDesktop);
             relook(true);
         }
         about::SECTION => {} // no settings there

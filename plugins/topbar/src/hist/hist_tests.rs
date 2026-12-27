@@ -203,8 +203,8 @@ fn clamp_to_work_keeps_panel_on_cursor_monitor() {
 
 #[test]
 fn empty_hint_follows_snip_shortcut() {
-    use winrust_common::shortcuts::{Action, MOD_ALT, MOD_SHIFT, NONE, Shortcut};
-    assert!(empty_hint(Action::BarSnip.default()).contains("Win+Shift+S"));
+    use winrust_common::shortcuts::{MOD_ALT, MOD_SHIFT, NONE, Shortcut};
+    assert!(empty_hint(super::NATIVE_SNIP).contains("Win+Shift+S"));
     assert!(empty_hint(Shortcut::new(MOD_ALT | MOD_SHIFT, b'A' as u32)).contains("Alt+Shift+A"));
     let off = empty_hint(NONE);
     assert!(!off.contains("Win+Shift+S") && !off.contains("none"), "{off}");

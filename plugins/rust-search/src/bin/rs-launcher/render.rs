@@ -6,7 +6,7 @@ pub(crate) unsafe fn paint(h: HWND) {
         scale: s.scale,
         fonts: s.fonts,
         text: s.text.clone(),
-        rows: s.results.iter().enumerate().skip(s.top).take(MAX_ROWS).map(|(i, p)| {
+        rows: s.results.iter().enumerate().skip(s.top).take(max_rows()).map(|(i, p)| {
             let (a, mut b) = if s.run { run_labels(p, s.run_src.get(i).copied()) } else { labels(p) };
             if !s.run && winrust_common::search::is_pinned(&s.pins, p) {
                 b = format!("{}  \u{00B7}  {b}", winrust_common::t!("Закреплено", "Pinned", ar: "المثبتة", ja: "ピン留め済み", pt: "Fixado", zh: "已置顶", es: "Fijado", de: "Angeheftet", fr: "Épinglé", tr: "Sabitlendi", tw: "已置頂", ko: "고정됨", uk: "Закріплено", pl: "Przypięte"));
@@ -91,14 +91,14 @@ pub(crate) unsafe fn draw(dc: HDC, w: i32, hgt: i32, v: &View) {
     fill(dc, 0, 0, w, hgt, c_bg());
 
     let top = if v.history.is_empty() { 0 } else { p(editor::HISTORY_H) };
-    let (rows_top, row_h) = (top + p(INPUT_H + PAD), ROW_H as f32 * s);
+    let (rows_top, row_h, l) = (top + p(input_hgt() + card_pad()), row_hgt() as f32 * s, layout::get());
     let nrows = v.rows.len();
 
     // anti-aliased shapes first, then text on top
     let mut g: *mut GpGraphics = null_mut();
     GdipCreateFromHDC(dc, &mut g);
     GdipSetSmoothingMode(g, SmoothingModeAntiAlias);
-    let outline = cr(mixc(pal().bg, pal().text, if style().light() { 0.31 } else { 0.37 }));
+    let outline = cr(mixc(pal().bg, pal().text, if style().light() { 0.18 } else { 0.22 }));
     round_rect(g, 0., 0., w as f32, hgt as f32, RADIUS as f32 * s, outline);
     round_rect(g, 1., 1., (w - 2) as f32, (hgt - 2) as f32, (RADIUS as f32 * s - 1.).max(1.), c_bg());
     for i in 0..v.history.len() {
@@ -107,8 +107,8 @@ pub(crate) unsafe fn draw(dc: HDC, w: i32, hgt: i32, v: &View) {
     }
     if nrows > 0 && v.purge.is_none() {
         let y = rows_top as f32 + v.sel_f * row_h;
-        round_rect(g, p(PAD) as f32, y + 2.0 * s, (w - 2 * p(PAD)) as f32, row_h - 4.0 * s, 10.0 * s, c_sel());
-        round_rect(g, p(PAD + 4) as f32, y + row_h / 2.0 - 10.0 * s, 3.0 * s, 20.0 * s, 1.5 * s, c_accent());
+        round_rect(g, p(card_pad()) as f32, y + 2.0 * s, (w - 2 * p(card_pad())) as f32, row_h - 4.0 * s, 8.0 * s, c_sel());
+        round_rect(g, p(card_pad() + 4) as f32, y + row_h * 0.3, 3.0 * s, row_h * 0.4, 1.5 * s, c_accent());
     }
     GdipDeleteGraphics(g);
 
@@ -118,13 +118,13 @@ pub(crate) unsafe fn draw(dc: HDC, w: i32, hgt: i32, v: &View) {
         InflateRect(&mut rc, -p(8), 0);
         text(dc, v.fonts[F_PATH], c_text(), rc, item, DT_CENTER | DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS);
     }
-    let mid = top + p(INPUT_H) / 2;
+    let mid = top + p(input_hgt()) / 2;
     let (glyph, gc) = if v.run { ("\u{E756}", c_accent()) } else { ("\u{E721}", c_dim()) }; // Run mode: a prompt, not a magnifier
-    text(dc, v.fonts[F_ICON], gc, RECT { left: p(22), top: mid - p(14), right: p(52), bottom: mid + p(14) }, glyph, DT_SINGLELINE | DT_VCENTER);
-    let area = RECT { left: p(58), top: mid - p(18), right: w - p(24), bottom: mid + p(18) };
+    text(dc, v.fonts[F_ICON], gc, RECT { left: p(16), top: mid - p(12), right: p(42), bottom: mid + p(12) }, glyph, DT_SINGLELINE | DT_VCENTER);
+    let area = RECT { left: p(48), top: mid - p(16), right: w - p(18), bottom: mid + p(16) };
     let shown = String::from_utf16_lossy(&v.text);
     if v.text.is_empty() {
-        let hint = if v.run { winrust_common::t!("Программа, папка, документ или сайт", "Type a program, folder, document or website", ja: "プログラム、フォルダー、ドキュメント、Web サイトを入力", pt: "Digite um programa, pasta, documento ou site", zh: "键入程序、文件夹、文档或网站", es: "Escribe un programa, carpeta, documento o sitio web", de: "Programm, Ordner, Dokument oder Website eingeben", fr: "Saisissez le nom d’un programme, dossier, document ou site web", tr: "Program, klasör, belge veya web sitesi yaz", tw: "輸入程式、資料夾、文件或網站", ko: "프로그램, 폴더, 문서 또는 웹사이트 입력", uk: "Програма, тека, документ або сайт", ar: "اكتب برنامجًا أو مجلدًا أو مستندًا أو موقعًا إلكترونيًا", pl: "Wpisz program, folder, dokument lub stronę") } else { winrust_common::t!("Файлы, приложения, команды  ·  mods — магазин модов", "Files, apps, commands  ·  mods opens the mod store", ja: "ファイル、アプリ、コマンド  ·  mods で MOD ストア", pt: "Arquivos, apps, comandos  ·  mods abre a loja de mods", zh: "文件、应用、命令  ·  输入 mods 打开模组商店", es: "Archivos, apps, comandos  ·  «mods» abre la tienda de mods", de: "Dateien, Apps, Befehle  ·  mods öffnet den Mod-Store", fr: "Fichiers, applications, commandes · « mods » ouvre la boutique de mods", tr: "Dosyalar, uygulamalar, komutlar · mod mağazası için mods yazın", tw: "檔案、應用程式、命令  ·  輸入 mods 開啟模組商店", ko: "파일, 앱, 명령어 · mods 입력 시 모드 스토어 열기", uk: "Файли, програми, команди  ·  mods — магазин модів", ar: "الملفات والتطبيقات والأوامر  ·  يفتح mods متجر الإضافات", pl: "Pliki, aplikacje, polecenia  ·  mods otwiera sklep z modami") };
+        let hint = if v.run { winrust_common::t!("Программа, папка, документ или сайт", "Type a program, folder, document or website", ja: "プログラム、フォルダー、ドキュメント、Web サイトを入力", pt: "Digite um programa, pasta, documento ou site", zh: "键入程序、文件夹、文档或网站", es: "Escribe un programa, carpeta, documento o sitio web", de: "Programm, Ordner, Dokument oder Website eingeben", fr: "Saisissez le nom d’un programme, dossier, document ou site web", tr: "Program, klasör, belge veya web sitesi yaz", tw: "輸入程式、資料夾、文件或網站", ko: "프로그램, 폴더, 문서 또는 웹사이트 입력", uk: "Програма, тека, документ або сайт", ar: "اكتب برنامجًا أو مجلدًا أو مستندًا أو موقعًا إلكترونيًا", pl: "Wpisz program, folder, dokument lub stronę") } else { winrust_common::t!("Поиск приложений и файлов\u{2026}", "Search apps & files\u{2026}", ar: "ابحث في التطبيقات والملفات\u{2026}", ja: "アプリとファイルを検索\u{2026}", pt: "Pesquisar apps e arquivos\u{2026}", zh: "搜索应用和文件\u{2026}", es: "Buscar apps y archivos\u{2026}", de: "Apps & Dateien suchen\u{2026}", fr: "Rechercher des applis et fichiers\u{2026}", tr: "Uygulama ve dosya ara\u{2026}", tw: "搜尋應用程式和檔案\u{2026}", ko: "앱 및 파일 검색\u{2026}", uk: "Пошук програм і файлів\u{2026}", pl: "Szukaj aplikacji i plików\u{2026}") };
         text(dc, v.fonts[F_INPUT], c_faint(), area, hint, DT_SINGLELINE | DT_VCENTER);
     } else {
         let widths = editor::positions(dc, v.fonts[F_INPUT], &v.text);
@@ -135,9 +135,9 @@ pub(crate) unsafe fn draw(dc: HDC, w: i32, hgt: i32, v: &View) {
             fill(
                 dc,
                 origin + widths[v.range.start],
-                mid - p(14),
+                mid - p(11),
                 origin + widths[v.range.end],
-                mid + p(14),
+                mid + p(11),
                 cr(mixc(pal().bg, pal().accent, 0.36)),
             );
         }
@@ -149,20 +149,20 @@ pub(crate) unsafe fn draw(dc: HDC, w: i32, hgt: i32, v: &View) {
             }
         }
         if !v.composing.is_empty() {
-            fill(dc, origin + widths[v.composing.start], mid + p(14), origin + widths[v.composing.end], mid + p(15), c_text()); // underlined until confirmed
+            fill(dc, origin + widths[v.composing.start], mid + p(11), origin + widths[v.composing.end], mid + p(12), c_text()); // underlined until confirmed
         }
         let at = origin + widths[v.cursor];
         if v.caret && v.range.is_empty() {
-            fill(dc, at, mid - p(13), at + p(2), mid + p(13), c_accent());
+            fill(dc, at, mid - p(10), at + p(2), mid + p(10), c_accent());
         }
         RestoreDC(dc, saved);
     }
     if v.text.is_empty() && v.caret {
-        fill(dc, p(58), mid - p(13), p(58) + p(2), mid + p(13), c_accent());
+        fill(dc, p(48), mid - p(10), p(48) + p(2), mid + p(10), c_accent());
     }
 
     if !v.text.is_empty() || v.purge.is_some() || nrows > 0 {
-        fill(dc, p(PAD + 6), top+p(INPUT_H) - 1, w - p(PAD + 6), top+p(INPUT_H), c_border()); // separator
+        fill(dc, p(card_pad() + 6), top+p(input_hgt()) - 1, w - p(card_pad() + 6), top+p(input_hgt()), c_border()); // separator
     }
     if let Some(pv) = &v.purge {
         return draw_purge(dc, w, v, pv);
@@ -176,15 +176,15 @@ pub(crate) unsafe fn draw(dc: HDC, w: i32, hgt: i32, v: &View) {
 
     for (i, (name, sub, icon, glyph)) in v.rows.iter().enumerate() {
         let y0 = rows_top + (i as f32 * row_h) as i32;
-        let isz = p(28);
+        let isz = p(l.icon);
         if !glyph.is_empty() {
-            text(dc, v.fonts[F_ICON], c_accent(), RECT { left: p(PAD + 16), top: y0, right: p(PAD + 16) + isz, bottom: y0 + row_h as i32 }, glyph, DT_SINGLELINE | DT_VCENTER | DT_CENTER);
+            text(dc, v.fonts[F_ICON], c_accent(), RECT { left: p(card_pad() + 12), top: y0, right: p(card_pad() + 12) + isz, bottom: y0 + row_h as i32 }, glyph, DT_SINGLELINE | DT_VCENTER | DT_CENTER);
         } else if *icon != 0 {
-            DrawIconEx(dc, p(PAD + 16), y0 + (row_h as i32 - isz) / 2, *icon as _, isz, isz, 0, null_mut(), DI_NORMAL);
+            DrawIconEx(dc, p(card_pad() + 12), y0 + (row_h as i32 - isz) / 2, *icon as _, isz, isz, 0, null_mut(), DI_NORMAL);
         }
-        let (left, right) = (p(PAD + 16 + 28 + 14), w - p(PAD + 14));
-        text(dc, v.fonts[F_NAME], c_text(), RECT { left, top: y0 + p(7), right, bottom: y0 + p(29) }, name, DT_SINGLELINE | DT_END_ELLIPSIS);
-        text(dc, v.fonts[F_PATH], c_dim(), RECT { left, top: y0 + p(29), right, bottom: y0 + p(47) }, sub, DT_SINGLELINE | DT_END_ELLIPSIS);
+        let (left, right, ((t0, t1), (s0, s1))) = (p(card_pad() + 12 + l.icon + 12), w - p(card_pad() + 12), l.text_rows());
+        text(dc, v.fonts[F_NAME], c_text(), RECT { left, top: y0 + p(t0), right, bottom: y0 + p(t1) }, name, DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS);
+        text(dc, v.fonts[F_SUB], c_dim(), RECT { left, top: y0 + p(s0), right, bottom: y0 + p(s1) }, sub, DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS);
     }
     let foot_y = rows_top + (nrows as f32 * row_h) as i32;
     let more = if v.total > nrows { format!("   \u{2022}   {}", if v.recent { items_text(v.total) } else { results_text(v.total) }) } else { String::new() };
@@ -192,7 +192,7 @@ pub(crate) unsafe fn draw(dc: HDC, w: i32, hgt: i32, v: &View) {
         dc,
         v.fonts[F_HINT],
         c_faint(),
-        RECT { left: p(PAD + 16), top: foot_y + p(4), right: w - p(PAD + 14), bottom: foot_y + p(FOOT_H) },
+        RECT { left: p(card_pad() + 12), top: foot_y + p(2), right: if l.hints { w - p(card_pad() + 12) } else { 0 }, bottom: foot_y + p(foot_hgt()) }, // hints off: an empty rect, nothing drawn
         &if v.run {
             winrust_common::t!("\u{21B5} выполнить     Ctrl+Shift+\u{21B5} от администратора     Tab дополнить     Esc закрыть", "\u{21B5} run     Ctrl+Shift+\u{21B5} as administrator     Tab complete     Esc close", ar: "↵ تشغيل     Ctrl+Shift+↵ كمسؤول     Tab إكمال     Esc إغلاق", ja: "\u{21B5} 実行     Ctrl+Shift+\u{21B5} 管理者として実行     Tab 補完     Esc 閉じる", pt: "\u{21B5} executar     Ctrl+Shift+\u{21B5} como administrador     Tab completar     Esc fechar", zh: "↵ 运行     Ctrl+Shift+↵ 以管理员身份运行     Tab 补全     Esc 关闭", es: "\u{21B5} ejecutar     Ctrl+Shift+\u{21B5} como administrador     Tab completar     Esc cerrar", de: "↵ ausführen     Strg+Umschalt+↵ als Administrator     Tab vervollständigen     Esc schließen", fr: "↵ exécuter     Ctrl+Shift+↵ en tant qu’administrateur     Tab compléter     Esc fermer", tr: "↵ çalıştır     Ctrl+Shift+↵ yönetici olarak     Tab tamamla     Esc kapat", tw: "↵ 執行     Ctrl+Shift+↵ 以系統管理員身分執行     Tab 自動完成     Esc 關閉", uk: "\u{21B5} виконати     Ctrl+Shift+\u{21B5} від адміністратора     Tab доповнити     Esc закрити", pl: "\u{21B5} uruchom     Ctrl+Shift+\u{21B5} jako administrator     Tab uzupełnij     Esc zamknij").to_string()
         } else if v.renaming {

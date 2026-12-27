@@ -38,12 +38,9 @@ pub(crate) fn c_menu_hot() -> Rgb {
 }
 
 // logical pixels; multiplied by the screen scale when used
-pub(crate) const W: i32 = 680;
-pub(crate) const INPUT_H: i32 = 64;
-pub(crate) const ROW_H: i32 = 52;
-pub(crate) const PAD: i32 = 8;
-pub(crate) const FOOT_H: i32 = 34;
-pub(crate) const MAX_ROWS: usize = 7;
+#[path = "layout.rs"]
+pub(crate) mod layout; // the card's sizes, read from the user's settings file
+pub(crate) use layout::{card_pad, card_w, foot_hgt, input_hgt, max_rows, row_hgt};
 pub(crate) const RADIUS: i32 = 14;
 
 pub(crate) const T_DEBOUNCE: usize = 1;
@@ -57,12 +54,13 @@ pub(crate) const F_NAME: usize = 1;
 pub(crate) const F_PATH: usize = 2;
 pub(crate) const F_ICON: usize = 3;
 pub(crate) const F_HINT: usize = 4;
+pub(crate) const F_SUB: usize = 5; // result subtitles: smaller than F_PATH, which menus and dialogs use
 
 #[derive(Default)]
 pub(crate) struct St {
     pub(crate) scale: f32,
     pub(crate) round_with_region: bool, // DWM could not round the corners (Windows 10): clip with a region instead
-    pub(crate) fonts: [isize; 5],
+    pub(crate) fonts: [isize; 6],
     pub(crate) edit: editor::Edit,
     pub(crate) text: Vec<u16>,
     pub(crate) pending_input: Option<u16>,
@@ -188,12 +186,12 @@ pub(crate) fn run_labels(line: &str, src: Option<run::Src>) -> (String, String) 
 
 pub(crate) fn target_height(s: &St) -> f32 {
     let p = |v: i32| v as f32 * s.scale;
-    let rows = s.results.len().clamp(1, MAX_ROWS) as i32;
-    let base = p(history_h(s)) + if s.text.is_empty() && s.results.is_empty() { p(INPUT_H) } else { p(INPUT_H + PAD + rows * ROW_H + if s.results.is_empty() { PAD } else { FOOT_H }) };
+    let rows = s.results.len().clamp(1, max_rows()) as i32;
+    let base = p(history_h(s)) + if s.text.is_empty() && s.results.is_empty() { p(input_hgt()) } else { p(input_hgt() + card_pad() + rows * row_hgt() + if s.results.is_empty() { card_pad() } else { foot_hgt() }) };
     if s.purge.is_some() {
-        p(history_h(s)+INPUT_H + PAD + PANEL_H)
+        p(history_h(s)+input_hgt() + card_pad() + PANEL_H)
     } else if let Some(m) = &s.menu {
-        base.max(p(history_h(s)+INPUT_H + PAD + MENU_PAD * 2 + m.len as i32 * MENU_ITEM_H + 6))
+        base.max(p(history_h(s)+input_hgt() + card_pad() + MENU_PAD * 2 + m.len as i32 * MENU_ITEM_H + 6))
     } else {
         base
     }

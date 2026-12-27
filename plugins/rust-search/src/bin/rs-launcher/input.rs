@@ -9,8 +9,8 @@ pub(crate) fn move_sel(delta: isize) {
         if std::mem::replace(&mut s.sel, sel) != sel {
             s.set_stale(false); // picked among the rows on screen: Enter opens that one
         }
-        if s.sel >= s.top + MAX_ROWS {
-            s.top = s.sel + 1 - MAX_ROWS;
+        if s.sel >= s.top + max_rows() {
+            s.top = s.sel + 1 - max_rows();
         }
         if s.sel < s.top {
             s.top = s.sel;
@@ -20,9 +20,9 @@ pub(crate) fn move_sel(delta: isize) {
 
 pub(crate) fn row_at(y: i32) -> Option<usize> {
     st(|s| {
-        let rel = y as f32 - (history_h(s)+INPUT_H + PAD) as f32 * s.scale;
-        let row = (rel / (ROW_H as f32 * s.scale)).floor();
-        (s.purge.is_none() && rel >= 0.0 && (row as usize) < MAX_ROWS && s.top + (row as usize) < s.results.len()).then(|| s.top + row as usize)
+        let rel = y as f32 - (history_h(s)+input_hgt() + card_pad()) as f32 * s.scale;
+        let row = (rel / (row_hgt() as f32 * s.scale)).floor();
+        (s.purge.is_none() && rel >= 0.0 && (row as usize) < max_rows() && s.top + (row as usize) < s.results.len()).then(|| s.top + row as usize)
     })
 }
 
@@ -82,12 +82,12 @@ pub(crate) unsafe fn text_changed(h: HWND) {
 
 /// Fonts and frame of the current WinRust style: at start, and again when the topbar broadcasts a style change.
 pub(crate) unsafe fn apply_style(main: HWND) {
-    let scale = st(|s| s.scale);
+    let (scale, l) = (st(|s| s.scale), { layout::reload(); layout::get() }); // the size file may have changed too
     let font = |px: i32, weight: i32, face: &str| {
         CreateFontW(-((px as f32 * scale).round() as i32), 0, 0, 0, weight, 0, 0, 0, DEFAULT_CHARSET as _, 0, 0, CLEARTYPE_QUALITY as _, 0, wide(face).as_ptr()) as isize
     };
     let face = ui_face();
-    let fonts = [font(22, 400, face), font(16, 600, face), font(13, 400, face), font(20, 400, winrust_common::style::icon_face()), font(12, 400, face)];
+    let fonts = [font(l.input_font, 400, face), font(l.title_font, 600, face), font(13, 400, face), font(18, 400, winrust_common::style::icon_face()), font(l.hint_font, 400, face), font(l.sub_font, 400, face)];
     for f in st(|s| std::mem::replace(&mut s.fonts, fonts)) {
         if f != 0 {
             DeleteObject(f as _);

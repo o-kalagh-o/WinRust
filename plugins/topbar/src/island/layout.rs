@@ -208,7 +208,7 @@ pub(super) unsafe fn edge_y() -> i32 {
 }
 
 /// The open island's buttons, in window px. With a player: the track's name, its position line and previous, play / pause, next at the
-/// left of the bottom row. Always: mute, the next sound output, a screenshot and the timer (wider while it runs: it
+/// left of the bottom row. Always: mute, the next sound output and the timer (wider while it runs: it
 /// shows the time left) at the right, in the bottom row with a player and beside the clock without one. Without a player
 /// the date line under the clock (`date_w` px wide, 0 when it is not drawn) opens the month; it stops short of the battery.
 pub(super) fn buttons(w: i32, h: i32, has_media: bool, timer: bool, date_w: i32) -> Vec<(RECT, Btn)> {
@@ -233,7 +233,7 @@ pub(super) fn buttons(w: i32, h: i32, has_media: bool, timer: bool, date_w: i32)
     let tw = sc(if timer { 54 } else { 26 });
     let mut x = w - sc(14) - tw;
     v.push((RECT { left: x, top: cy - sc(13), right: x + tw, bottom: cy - sc(13) + sc(26) }, Btn::Timer));
-    for b in [Btn::Shot, Btn::Output, Btn::Mute] {
+    for b in [Btn::Output, Btn::Mute] {
         x -= sc(32);
         v.push((sq(x, sc(26)), b));
     }

@@ -48,7 +48,6 @@ unsafe fn track_pointer(h: HWND, x: i32, y: i32) {
 unsafe extern "system" fn proc(h: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
     let (x, y) = ((lp & 0xFFFF) as i16 as i32, (lp >> 16 & 0xFFFF) as i16 as i32);
     match msg {
-        m if m == WM_APP + 86 => commit_key(h, wp as u32),
         about::CHECKED => {
             refresh_page();
             InvalidateRect(h, null(), 0);

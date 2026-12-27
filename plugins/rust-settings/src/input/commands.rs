@@ -93,7 +93,7 @@ pub(crate) unsafe fn run_cmd(hwnd: HWND, label: &str, cmd: Cmd) {
                 refresh_page(hwnd);
                 return;
             }
-            if let Some(m) = topbar_opts::editors::run_action(hwnd, id) { say(m); }
+            if let Some(m) = topbar_opts::editors::run_action(id) { say(m); }
             if matches!(id, 0 | 5 | 6 | 10..=25 | 30..=45) { refresh_page(hwnd); }
         }
         Cmd::UiFont => {

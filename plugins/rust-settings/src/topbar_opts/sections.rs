@@ -30,7 +30,6 @@ const HIDE_DELAYS: [u32; 5] = [1, 500, 1000, 2000, 5000];
 const TEXT_PCTS: [u32; 4] = [85, 100, 110, 125];
 const ISLAND_SIZES: [u32; 5] = [1, 0, 2, 3, 4];
 const SPACINGS: [u32; 5] = [1, 2, 0, 3, 4];
-const JPG_QUALS: [u32; 6] = [60, 75, 85, 90, 95, 100];
 
 pub(super) fn start_logo_index(raw: u32) -> usize {
     match raw { 1 => 1, 2 => 2, _ => 0 }
@@ -125,17 +124,6 @@ pub(super) fn choices(id: u8) -> (Vec<String>, Option<usize>) {
             t!("Средней кнопкой", "Middle button", ar: "الزر الأوسط", ja: "中ボタン", pt: "Botão do meio", zh: "中键", es: "Botón central", tw: "滑鼠中鍵", uk: "Середньою кнопкою", fr: "Bouton du milieu", de: "Mittlere Maustaste", tr: "Orta tuş", pl: "Środkowy przycisk").into(),
             t!("Выключено", "Off", ar: "إيقاف", ja: "オフ", pt: "Desligado", zh: "关", es: "Apagado", tw: "關閉", uk: "Вимкнено", fr: "Désactivé", de: "Aus", tr: "Kapalı", pl: "Wył.").into(),
         ], Some(read_opt("topbar-drag-cancel.txt").min(2) as usize)),
-        20 => (["HEX (#FFFFFF)", "RGB(255, 255, 255)"].into_iter().map(Into::into).collect(), Some(read_opt("topbar-shot-color-rgb.txt").min(1) as usize)),
-        21 => (vec![
-            t!("Превью", "Preview", ar: "معاينة", ja: "プレビュー", pt: "Prévia", zh: "预览卡片", es: "Vista previa", tw: "預覽", uk: "Перегляд", fr: "Aperçu", de: "Vorschau", tr: "Önizleme", pl: "Podgląd").into(),
-            t!("Кратко", "Brief", ar: "موجز", ja: "簡易通知", pt: "Breve", zh: "轻提示", es: "Breve", tw: "簡短提示", uk: "Коротко", fr: "Avis bref", de: "Kurzhinweis", tr: "Kısa bildirim", pl: "Krótko").into(),
-            t!("Нет", "Off", ar: "إيقاف", ja: "オフ", pt: "Desativada", zh: "关闭", es: "Desactivada", tw: "關閉", uk: "Вимк.", fr: "Désactivé", de: "Aus", tr: "Kapalı", pl: "Wył.").into(),
-        ], Some(match read_opt("topbar-shot-hint.txt") { 2 => 1, 1 => 2, _ => 0 })),
-        22 => (["PNG", "JPG", "WEBP"].into_iter().map(Into::into).collect(), Some(read_opt("topbar-shot-format.txt").min(2) as usize)),
-        23 => {
-            let cur = match read_opt("topbar-shot-quality.txt") { 0 => 90, q => q };
-            (JPG_QUALS.iter().map(|q| q.to_string()).collect(), idx(&JPG_QUALS, cur))
-        }
         24 => (vec![sys_def(), "12 h".into(), "24 h".into()], Some(match clock_format().hour { 12 => 1, 24 => 2, _ => 0 })),
         25 => {
             let roc = t!("ROC (Миньго)", "ROC (Minguo)", ar: "ROC (Minguo)", tw: "民國", zh: "民国", ja: "民国", es: "ROC (Minguo)", pt: "ROC (Minguo)", uk: "ROC (Міньґо)", fr: "ROC", de: "ROC", tr: "ROC", pl: "ROC (Minguo)").into();
@@ -184,10 +172,6 @@ pub(super) fn choose(id: u8, i: usize) {
         17 => write_opt("topbar-group-click.txt", i.min(2) as u32, 0),
         18 => write_opt("topbar-mid-click.txt", i.min(2) as u32, 0),
         19 => write_opt("topbar-drag-cancel.txt", i.min(2) as u32, 0),
-        20 => write_opt("topbar-shot-color-rgb.txt", i.min(1) as u32, 0),
-        21 => write_opt("topbar-shot-hint.txt", [0, 2, 1].get(i).copied().unwrap_or(0), 0),
-        22 => write_opt("topbar-shot-format.txt", i.min(2) as u32, 0),
-        23 => if let Some(&q) = JPG_QUALS.get(i) { write_opt("topbar-shot-quality.txt", q, 0); },
         24 => { let f = clock_format(); set_clock_format(ClockFormat { hour: [0, 12, 24].get(i).copied().unwrap_or(0), ..f }); }
         25 => { let f = clock_format(); set_clock_format(ClockFormat { date: i.min(3) as u8, ..f }); }
         29 => write_opt(super::HIDE_SLIDE_FILE, if i <= 2 { i as u32 } else { 0 }, 0),

@@ -106,7 +106,7 @@ pub(super) unsafe fn on_timer(hwnd: HWND, wp: WPARAM) {
                 }
                 thumbs::hide_preview(); // another app's
                 let cx = tip_cx(&bar_layout(hwnd), h);
-                show_tip(if h >= 0 { mac::label(h) } else { tip_text(h) }, cx, false);
+                show_tip(if h >= 0 { mac::label(h) } else { tip_text(h) }, cx);
                 if h >= 1 {
                     SetTimer(hwnd, 42, bar_input::hover_ms(opt(Opt::PreviewDelay), true).1, None);
                 }
@@ -120,25 +120,17 @@ pub(super) unsafe fn on_timer(hwnd: HWND, wp: WPARAM) {
                 // an app button with windows shows their live previews (#92), anything else its tip
                 if !thumbs::show_preview(h, cx) {
                     thumbs::hide_preview();
-                    show_tip(tip_text(h), cx, false);
+                    show_tip(tip_text(h), cx);
                 }
             }
         }
         _ if wp == 6 => {
-            // the volume readout after a wheel turn, a screenshot's notice (which waits while the pointer is on it)
-            if shot::notice_on() {
-                shot::notice_tick(hwnd); // the fade line ticks, the pointer's presence holds it, the end brings the next shot up
+            // the volume readout after a wheel turn, or a tip said above the bar (which waits while the pointer is on it)
+            if !popups::tip_is_osd() && popups::pointer_on_tip() {
+                SetTimer(hwnd, 6, 1000, None);
             } else {
-                let (mut pt, mut tr): (POINT, RECT) = (zeroed(), zeroed());
-                GetCursorPos(&mut pt);
-                GetWindowRect(TIPWND.get(), &mut tr);
-                if !popups::tip_is_osd() && pt.x >= tr.left && pt.x < tr.right && pt.y >= tr.top && pt.y < tr.bottom {
-                    SetTimer(hwnd, 6, 1000, None);
-                } else {
-                    KillTimer(hwnd, 6);
-                    shot::forget_notice();
-                    hide_tip(hwnd);
-                }
+                KillTimer(hwnd, 6);
+                hide_tip(hwnd);
             }
         }
         _ if wp == 3 => {
@@ -255,7 +247,7 @@ pub(super) unsafe fn on_timer(hwnd: HWND, wp: WPARAM) {
             argus::poll(hwnd); // an Argus readings strip is taken over, followed, or given back here
             if widgets::poll() {
                 if HOT.get() == CPU_METER && IsWindowVisible(TIPWND.get()) != 0 {
-                    show_tip(widgets::cpu_tip(), tip_cx(&bar_layout(hwnd), CPU_METER), false);
+                    show_tip(widgets::cpu_tip(), tip_cx(&bar_layout(hwnd), CPU_METER));
                 }
                 invalidate_widgets(BAR.load(Relaxed) as HWND); // this tick may run on another window
                 second::invalidate_widgets();

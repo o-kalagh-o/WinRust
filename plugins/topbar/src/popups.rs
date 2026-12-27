@@ -9,8 +9,6 @@ thread_local! {
     pub(super) static TIPWND: Cell<HWND> = const { Cell::new(null_mut()) };
     static TIP: RefCell<String> = const { RefCell::new(String::new()) };
     static TIP_OSD: Cell<Option<OsdKind>> = const { Cell::new(None) };
-    static TIP_BTNS: RefCell<Vec<(RECT, shot::NoticeBtn)>> = const { RefCell::new(Vec::new()) }; // the notice's buttons and their rects
-    static TIP_THUMB: RefCell<Option<(String, HBITMAP)>> = const { RefCell::new(None) }; // the notice's picture, loaded once per file
     static TRAY_MENU_OWNER: Cell<u32> = const { Cell::new(0) };
     static TRAY_MENU_UNTIL: Cell<u64> = const { Cell::new(0) }; // after a right click: whoever comes to the front until then shows the menu
     static TF_ANIM: Cell<(u64, i32, i32)> = const { Cell::new((0, 0, 0)) }; // tray flyout: when it opened, its final x, y
@@ -23,22 +21,17 @@ thread_local! {
 mod bright_osd;
 mod desk_osd;
 mod fly_wnd;
-mod notice;
-mod notice_draw;
 mod overflow;
 mod tip_wnd;
 mod vol_osd;
 
-use notice::thumb_drop;
-use notice_draw::notice_geo;
 use overflow::FlyPress;
 pub(crate) use bright_osd::{brightness_osd_read, note_brightness_level, poll_brightness_osd};
 pub(crate) use desk_osd::{show_desktop_osd, start_desktop_watch, stop_desktop_watch};
 pub(crate) use fly_wnd::{fly_proc, tray_flyout_on_bar, tray_flyout_on_primary, tray_foreground_changed};
-pub(crate) use notice::{pointer_on_tip, repaint_tip};
 pub(crate) use overflow::{fly_over, fly_px, fly_refresh, fly_toggle};
 #[cfg(test)] pub(crate) use overflow::{dedup_tray_entries, fly_dimensions};
-pub(crate) use tip_wnd::tip_proc;
+pub(crate) use tip_wnd::{pointer_on_tip, repaint_tip, say, tip_proc};
 pub(crate) use vol_osd::{TIP_EX_STYLE, request_vol_osd, show_brightness_osd, show_vol_osd};
 use vol_osd::{OsdKind, set_tip_transparent, show_osd_pill, show_osd_pill_sized, tip_font};
 #[cfg(test)] use vol_osd::{OSD_SWP_FLAGS, tip_ex_style_for_osd, vol_osd_fill_width, vol_osd_glyph, vol_osd_pos};
@@ -153,25 +146,20 @@ pub(crate) unsafe fn hide_tip_for_fullscreen(bar: HWND) {
     }
 }
 
-/// Shows `s` in a small rounded popup above the bar, centered on screen x `cx`. `buttons`: the screenshot
-/// notice's bar instead — the picture, its time and size, and Copy / Edit / folder / ×. Returns false when
-/// suppressed or empty.
-pub(super) unsafe fn show_tip(s: String, cx: i32, buttons: bool) -> bool {
-    show_tip_at(s, cx, buttons, None)
+/// Shows `s` in a small rounded popup above the bar, centered on screen x `cx`. Returns false when suppressed or empty.
+pub(super) unsafe fn show_tip(s: String, cx: i32) -> bool {
+    show_tip_at(s, cx, None)
 }
 
-pub(super) unsafe fn show_tip_at(s: String, cx: i32, buttons: bool, anchor: Option<tray::hover::Anchor>) -> bool {
-    let osd = anchor.is_none() && VOL_OSD_PENDING.load(Relaxed) && s == vol_tip() && !buttons;
+pub(super) unsafe fn show_tip_at(s: String, cx: i32, anchor: Option<tray::hover::Anchor>) -> bool {
+    let osd = anchor.is_none() && VOL_OSD_PENDING.load(Relaxed) && s == vol_tip();
     if osd {
         VOL_OSD_PENDING.store(false, Relaxed);
     }
     let tw = TIPWND.get();
-    let suppressed = if anchor.is_some() { shot::notice_on() } else if osd { osd_suppressed() } else { tip_suppressed() };
+    let suppressed = if anchor.is_some() { false } else if osd { osd_suppressed() } else { tip_suppressed() };
     if tw.is_null() || suppressed {
         return false;
-    }
-    if buttons {
-        return show_notice_bar(tw, cx);
     }
     if s.is_empty() {
         return false;
@@ -186,8 +174,6 @@ pub(super) unsafe fn show_tip_at(s: String, cx: i32, buttons: bool, anchor: Opti
     liquid::forget(tw);
     TIP_OSD.set(None);
     set_tip_transparent(tw, false);
-    shot::forget_notice(); // whatever is said now takes a screenshot's notice's place
-    thumb_drop();
     let (dc, f) = (GetDC(tw), tip_font());
     let of = SelectObject(dc, f);
     let (tw_px, th_px) = winrust_common::dwrite::measure_text(dc, &s, sc(280), DT_NOPREFIX | DT_WORDBREAK);
@@ -196,7 +182,6 @@ pub(super) unsafe fn show_tip_at(s: String, cx: i32, buttons: bool, anchor: Opti
     ReleaseDC(tw, dc);
     let (w, h) = (tw_px + sc(16), th_px + sc(10));
     TIP.set(s);
-    TIP_BTNS.set(Vec::new());
     if let Some(anchor) = anchor {
         let pt = anchor.center();
         let mut mi: MONITORINFO = zeroed();
@@ -206,28 +191,6 @@ pub(super) unsafe fn show_tip_at(s: String, cx: i32, buttons: bool, anchor: Opti
         SetWindowRgn(tw, CreateRoundRectRgn(0, 0, w + 1, h + 1, rr(8), rr(8)), 1);
         SetWindowPos(tw, HWND_TOPMOST, x, y, w, h, SWP_NOACTIVATE | SWP_SHOWWINDOW);
     } else { place_tip(tw, w, h, cx, 8); }
-    InvalidateRect(tw, null(), 1);
-    true
-}
-
-/// The notice's bar laid out and set in place over the bar, one horizontal line for what it shows now.
-unsafe fn show_notice_bar(tw: HWND, cx: i32) -> bool {
-    if !shot::notice_on() {
-        return false;
-    }
-    if TIP_OSD.replace(None).is_some() {
-        liquid::forget(tw); // an OSD pill was up: the notice would be drawn as one, and clicks would go through it
-    }
-    set_tip_transparent(tw, false);
-    let (dc, f) = (GetDC(tw), tip_font());
-    let of = SelectObject(dc, f);
-    let geo = notice_geo(dc);
-    SelectObject(dc, of);
-    DeleteObject(f);
-    ReleaseDC(tw, dc);
-    TIP.set(String::new());
-    TIP_BTNS.set(geo.btns);
-    place_tip(tw, geo.w, geo.h, cx, 14);
     InvalidateRect(tw, null(), 1);
     true
 }
@@ -280,13 +243,8 @@ pub(super) unsafe fn clipped(c: &RECT) -> bool {
 
 pub(super) unsafe fn hide_tip(bar: HWND) {
     KillTimer(bar, 2);
-    if shot::notice_on() {
-        return; // a screenshot's notice stays its time: the pointer may cross the dock on its way to it
-    }
     KillTimer(bar, 6);
     TIP_OSD.set(None);
-    TIP_BTNS.set(Vec::new());
-    thumb_drop();
     let tw = TIPWND.get();
     if !tw.is_null() {
         set_tip_transparent(tw, false);

@@ -49,10 +49,10 @@ pub(crate) unsafe fn place_ime(h: HWND) {
         s.edit.offset = editor::scroll(s.edit.offset, widths[cursor], *widths.last().unwrap(), rc.right - p(86));
         s.edit.offset
     });
-    let x = p(58) + (widths[start] - left).max(0) + p(2);
+    let x = p(48) + (widths[start] - left).max(0) + p(2);
     // the composition runs at the input row's baseline; the candidate list opens just under the whole input row, so neither
     // the card nor the typed text hides it (it used to start inside the input box, which read as "jumping to the top")
-    let (top, bottom) = (p(extra + INPUT_H / 2 - 12), p(extra + INPUT_H + 6));
+    let (top, bottom) = (p(extra + input_hgt() / 2 - 12), p(extra + input_hgt() + 6));
     let imc = ImmGetContext(h);
     if !imc.is_null() {
         let mut cf: COMPOSITIONFORM = zeroed();
@@ -168,14 +168,14 @@ pub(crate) unsafe fn ensure_icons(h: HWND) {
     });
     // a pending path is cached as 0 at once, so it is asked for only once even if its worker never returns
     let need: Vec<String> = st(|s| {
-        let need: Vec<String> = s.results.iter().skip(s.top).take(MAX_ROWS).filter(|p| !s.icons.contains_key(*p) && quick::split(p).is_none()).cloned().collect();
+        let need: Vec<String> = s.results.iter().skip(s.top).take(max_rows()).filter(|p| !s.icons.contains_key(*p) && quick::split(p).is_none()).cloned().collect();
         need.iter().for_each(|p| _ = s.icons.insert(p.clone(), 0));
         need
     });
     if need.is_empty() {
         return;
     }
-    let run = st(|s| s.run);
+    let (run, big) = st(|s| (s.run, layout::get().icon as f32 * s.scale > 32.0)); // past 32 px the 48 px list is sharper
     let hw = h as isize;
     std::thread::spawn(move || unsafe {
         let _com = ComStaGuard::enter();
@@ -183,16 +183,16 @@ pub(crate) unsafe fn ensure_icons(h: HWND) {
             let path = icon_path(&p, run);
             let mut fi: SHFILEINFOW = zeroed();
             if winrust_common::apps::id_of(&path).is_some() {
-                fi.hIcon = shell_item_icon(&path) as _;
+                fi.hIcon = shell_item_icon(&path, big) as _;
             } else if run {
-                fi.hIcon = run::alias_row(&path).map_or(0, |row| shell_item_icon(&row)) as _;
+                fi.hIcon = run::alias_row(&path).map_or(0, |row| shell_item_icon(&row, big)) as _;
             }
             if fi.hIcon.is_null() {
                 let path = wide(&path);
-                SHGetFileInfoW(path.as_ptr(), 0, &mut fi, size_of::<SHFILEINFOW>() as u32, SHGFI_ICON | SHGFI_LARGEICON);
+                fi.hIcon = plain_icon(path.as_ptr(), 0, 0, big) as _;
                 if fi.hIcon.is_null() {
                     // no icon of its own (unregistered type, vanished file): the generic one for that extension
-                    SHGetFileInfoW(path.as_ptr(), 0x80, &mut fi, size_of::<SHFILEINFOW>() as u32, SHGFI_ICON | SHGFI_LARGEICON | SHGFI_USEFILEATTRIBUTES);
+                    fi.hIcon = plain_icon(path.as_ptr(), 0x80, SHGFI_USEFILEATTRIBUTES, big) as _;
                 }
             }
             ICONS_DONE.lock().unwrap().push((p, fi.hIcon as isize));
@@ -203,15 +203,34 @@ pub(crate) unsafe fn ensure_icons(h: HWND) {
 
 /// The icon of a shell item that is no file ("shell:AppsFolder\<app id>"): the path form of SHGetFileInfoW does not
 /// parse it, its item id list does. 0 = none. Runs on the icon worker (COM is initialized there).
-pub(crate) unsafe fn shell_item_icon(name: &str) -> isize {
+pub(crate) unsafe fn shell_item_icon(name: &str, big: bool) -> isize {
     use windows_sys::Win32::{System::Com::CoTaskMemFree, UI::Shell::{SHGFI_PIDL, SHParseDisplayName}};
     let mut pidl = null_mut();
     if SHParseDisplayName(wide(name).as_ptr(), null_mut(), &mut pidl, 0, null_mut()) != 0 || pidl.is_null() {
         return 0;
     }
-    let mut fi: SHFILEINFOW = zeroed();
-    SHGetFileInfoW(pidl as *const u16, 0, &mut fi, size_of::<SHFILEINFOW>() as u32, SHGFI_PIDL | SHGFI_ICON | SHGFI_LARGEICON);
+    let icon = plain_icon(pidl as *const u16, 0, SHGFI_PIDL, big);
     CoTaskMemFree(pidl as *const _);
-    fi.hIcon as isize
+    icon
+}
+
+/// An icon without the shortcut arrow: SHGFI_ICON puts the arrow on every `.lnk`, so take the item's index in the
+/// system image list and draw that entry plainly. `flags` adds SHGFI_PIDL or SHGFI_USEFILEATTRIBUTES. 0 = none.
+pub(crate) unsafe fn plain_icon(path: *const u16, attrs: u32, flags: u32, big: bool) -> isize {
+    use windows_sys::Win32::UI::{Controls::{ILD_TRANSPARENT, ImageList_GetIcon}, Shell::{SHGFI_SYSICONINDEX, SHGetImageList, SHIL_EXTRALARGE, SHIL_LARGE}};
+    #[repr(C)]
+    struct Unknown { _query: usize, _add_ref: usize, release: unsafe extern "system" fn(*mut core::ffi::c_void) -> u32 }
+    const IID_IIMAGELIST: windows_sys::core::GUID = windows_sys::core::GUID::from_u128(0x46eb5926_582e_4017_9fdf_e8998daa0950);
+    let mut fi: SHFILEINFOW = zeroed();
+    if SHGetFileInfoW(path, attrs, &mut fi, size_of::<SHFILEINFOW>() as u32, flags | SHGFI_SYSICONINDEX | SHGFI_LARGEICON) == 0 {
+        return 0;
+    }
+    let mut list: *mut core::ffi::c_void = null_mut();
+    if SHGetImageList((if big { SHIL_EXTRALARGE } else { SHIL_LARGE }) as i32, &IID_IIMAGELIST, &mut list) != 0 || list.is_null() {
+        return 0;
+    }
+    let icon = ImageList_GetIcon(list as isize, fi.iIcon, ILD_TRANSPARENT) as isize; // the shell's IImageList is its HIMAGELIST too
+    ((**(list as *mut *const Unknown)).release)(list);
+    icon
 }
 

@@ -9,7 +9,9 @@ Installing it **disables Windows Search** and blocks SearchHost. Do not run `rs 
 
 - `rs.exe` (`src/main.rs` + `src/{index,links,ntfs,search,install}.rs`): `rs <term>` searches file names. `rs --serve` keeps the index in memory, follows the USN journal and
   answers queries over one named pipe per NTFS drive. `rs --install` makes the server a SYSTEM scheduled task. Index slot = MFT record number.
-- `rs-launcher.exe` (`src/bin/rs-launcher/`): the Alt+Space search card, Run mode, the mod runtime and the mod store window, split into focused submodules (`main`, `state`, `lifecycle`, `launch`, `mods`, `hotkeys`, `input`, `wndproc`, `menu`, `purge`, `format`, `ime`, `render_purge`, `render`).
+- `rs-launcher.exe` (`src/bin/rs-launcher/`): the Alt+Space search card, Run mode, the mod runtime and the mod store window, split into focused submodules (`main`, `state`, `lifecycle`, `launch`, `mods`, `hotkeys`, `input`, `wndproc`, `menu`, `purge`, `format`, `ime`, `layout`, `render_purge`, `render`).
+  `layout.rs` holds the card's sizes (compact defaults); `%APPDATA%\WinRust\search-launcher.txt` overrides them (`key = value`, see the file's header),
+  read again on each style change. Row icons come from the system image list so `.lnk` files show no shortcut arrow.
 
 The client side of the pipe is in `common/src/search/`; topbar uses it too. rust-explorer searches one folder with `\u{2}folder\u{2}\u{2}text`
 (`search/folder.rs`, answered by `search.rs::list_named`); the reply says whether it has all names. If not (an older

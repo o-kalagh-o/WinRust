@@ -171,11 +171,6 @@ pub(super) unsafe extern "system" fn proc(h: HWND, msg: u32, wp: WPARAM, lp: LPA
             }
             0
         }
-        WM_TIMER if wp == SNIP_TIMER => {
-            KillTimer(h, SNIP_TIMER);
-            PostMessageW(BAR.load(Relaxed) as HWND, SNIP, 1, 0); // follow the PrtSc capture preference
-            0
-        }
         WM_AGENT => {
             card::notice();
             SetTimer(h, TIMER, FRAME_MS, None);
@@ -223,16 +218,6 @@ pub(super) unsafe extern "system" fn proc(h: HWND, msg: u32, wp: WPARAM, lp: LPA
                     ST.with_borrow_mut(|s| s.vol = None); // its own doing: nothing to announce
                 }
                 Some((_, Btn::Output)) => next_output(),
-                Some((_, Btn::Shot)) => {
-                    // out of the picture first: the screen is copied as it is
-                    ST.with_borrow_mut(|s| {
-                        (s.hover, s.pinned, s.block, s.alpha, s.shown) = (false, false, true, 0.0, false);
-                        s.hud = None;
-                        s.out_until = now() + 500; // the next step would show it again before the copy
-                    });
-                    screens::hide(host);
-                    SetTimer(host, SNIP_TIMER, 120, None);
-                }
                 Some((_, Btn::Timer)) => ST.with_borrow_mut(|s| {
                     let t = now();
                     s.timer_end = if s.timer_end == 0 { t + 300_000 } else { (s.timer_end + 300_000).min(t + 7_200_000) };

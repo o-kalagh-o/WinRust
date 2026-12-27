@@ -185,6 +185,10 @@ pub(super) unsafe fn display_or_mute(_hwnd: HWND, op: Op) {
                 note(e.to_string());
             }
         }
+        Op::WallAccent => {
+            use winrust_common::style::wallpaper_accent as wall;
+            if let Err(e) = wall::try_set_enabled(!wall::enabled()) { note(e.to_string()); } // on: the wallpaper's colour, then style::broadcast()
+        }
         Op::Aurora if winrust_common::style::atmos::current().is_some() => note(look::colors::original_hint().into()),
         Op::Aurora => {
             if let Err(e) = glass::set_aurora_enabled(!glass::aurora_enabled()) {

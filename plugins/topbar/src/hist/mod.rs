@@ -125,6 +125,9 @@ pub unsafe fn forward_key(vk: u16, scan: u16, shift: bool, altgr: bool) -> bool 
     true
 }
 
+/// Windows' own Win+Shift+S (Snipping Tool): its picture lands on the clipboard and so in this history.
+pub(super) const NATIVE_SNIP: winrust_common::shortcuts::Shortcut = winrust_common::shortcuts::Shortcut::new(winrust_common::shortcuts::MOD_WIN | winrust_common::shortcuts::MOD_SHIFT, b'S' as u32);
+
 pub(super) fn empty_hint(snip: winrust_common::shortcuts::Shortcut) -> String {
     if snip.is_none() {
         winrust_common::t!("Скопируйте текст или сделайте скриншот, чтобы сохранить изображение", "Copy text or take a screenshot to save an image", ar: "انسخ نصًا أو التقط لقطة شاشة لحفظ صورة", ja: "テキストのコピーやスクリーンショットで画像を保存できます", pt: "Copie texto ou faça uma captura de tela para salvar uma imagem", zh: "复制文本或截图以保存图片", es: "Copia texto o haz una captura de pantalla para guardar una imagen", de: "Text kopieren oder einen Screenshot machen, um ein Bild zu speichern", fr: "Copiez du texte ou faites une capture d’écran pour une image", tr: "Metin kopyala veya görsel kaydetmek için ekran görüntüsü al", tw: "複製文字或擷取螢幕畫面以儲存圖片", uk: "Скопіюйте текст або зробіть знімок екрана, щоб зберегти зображення", pl: "Skopiuj tekst lub zrób zrzut ekranu, aby zapisać obraz").into()
@@ -148,7 +151,7 @@ mod wnd;
 mod hist_tests;
 
 pub use clipboard::{KEY, READ, on_update, read_done};
-pub(crate) use clipboard::{get_text_capped, open as open_clipboard, set_text};
+pub(crate) use clipboard::{get_text_capped, set_text};
 use clipboard::PANEL_HW;
 use pack::Packed;
 pub use panel::show;

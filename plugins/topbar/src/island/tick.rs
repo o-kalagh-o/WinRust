@@ -71,9 +71,6 @@ pub(super) unsafe fn step(screen: Screen) -> bool {
     let has_media = m.is_some();
     let playing = m.as_ref().is_some_and(|m| m.playing);
     let t = now();
-    if ST.with_borrow(|s| t < s.out_until) {
-        return true; // a screenshot is being taken
-    }
     let cov = covered();
     let show = alerting();
     let (hwnd, moving, draw, alert) = ST.with_borrow_mut(|s| {
@@ -256,7 +253,7 @@ mod tests {
             enter: 0, left: 0, pt: (0, 0), moved: 0, hot: None, hot_f: 0.0, hud: None, track: String::new(), phase: 0.0,
             shown: false, through: true, dirty: false, last_frame: None, last_draw: 0, last_poll: 0, last_watch: 0,
             last_top: 0, burst: 0, timer_end: 0, vol: None, out: String::new(), ac: None, bright: None,
-            last_bright: 0, out_until: 0,
+            last_bright: 0,
         }
     }
 

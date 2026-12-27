@@ -4,7 +4,7 @@ use crate::*;
 
 pub(crate) struct View {
     pub(crate) scale: f32,
-    pub(crate) fonts: [isize; 5],
+    pub(crate) fonts: [isize; 6],
     pub(crate) text: Vec<u16>,
     pub(crate) rows: Vec<(String, String, isize, String)>, // title, subtitle, icon, glyph (instant rows)
     pub(crate) total: usize,
@@ -104,7 +104,7 @@ pub(crate) fn purge_view(s: &St) -> Option<PView> {
 pub(crate) unsafe fn draw_purge(dc: HDC, w: i32, v: &View, pv: &PView) {
     let s = v.scale;
     let p = |x: i32| (x as f32 * s).round() as i32;
-    let top = p(if v.history.is_empty(){0}else{editor::HISTORY_H})+p(INPUT_H + PAD);
+    let top = p(if v.history.is_empty(){0}else{editor::HISTORY_H})+p(input_hgt() + card_pad());
     let mut g: *mut GpGraphics = null_mut();
     GdipCreateFromHDC(dc, &mut g);
     GdipSetSmoothingMode(g, SmoothingModeAntiAlias);

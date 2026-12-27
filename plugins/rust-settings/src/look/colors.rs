@@ -16,7 +16,16 @@ fn controls(locked: bool) -> Vec<Row> {
         let hint = original_hint();
         return vec![Row::Info(label.into(), hint.into())];
     }
-    vec![Row::Swatches(0), Row::Swatches(1), Row::Item(t!("Вернуть цвета темы", "Back to the theme's colors", ar: "العودة إلى ألوان السمة", ja: "テーマの色に戻す", pt: "Voltar às cores do tema", zh: "恢复主题颜色", cs: "Obnovit barvy motivu", es: "Volver a los colores del tema", de: "Zurück zu den Farben des Designs", fr: "Rétablir les couleurs du thème", tr: "Temanın renklerine dön", tw: "還原為佈景主題色彩", ko: "테마 색상으로 되돌리기", uk: "Повернути кольори теми").into(), String::new(), Cmd::ResetColors)]
+    vec![Row::Swatches(0), Row::Swatches(1), Row::Item(t!("Вернуть цвета темы", "Back to the theme's colors", ar: "العودة إلى ألوان السمة", ja: "テーマの色に戻す", pt: "Voltar às cores do tema", zh: "恢复主题颜色", cs: "Obnovit barvy motivu", es: "Volver a los colores del tema", de: "Zurück zu den Farben des Designs", fr: "Rétablir les couleurs du thème", tr: "Temanın renklerine dön", tw: "還原為佈景主題色彩", ko: "테마 색상으로 되돌리기", uk: "Повернути кольори теми").into(), String::new(), Cmd::ResetColors), wall_switch()]
+}
+
+fn wall_state() -> Option<bool> {
+    Some(winrust_common::style::wallpaper_accent::enabled())
+}
+
+/// "Accent color from wallpaper": the accent follows the desktop picture, also when another app changes it.
+fn wall_switch() -> Row {
+    Row::Switch(t!("Акцентный цвет из обоев", "Accent color from wallpaper", ar: "لون التمييز من الخلفية", ja: "壁紙からアクセント カラーを選ぶ", pt: "Cor de destaque do papel de parede", zh: "从壁纸获取强调色", cs: "Barva zvýraznění z tapety", es: "Color de énfasis del fondo de pantalla", de: "Akzentfarbe aus dem Hintergrundbild", fr: "Couleur d’accentuation du fond d’écran", tr: "Duvar kâğıdından vurgu rengi", tw: "從桌布取得輔色", ko: "배경 화면에서 강조색 가져오기", uk: "Колір акценту зі шпалер", pl: "Kolor akcentu z tapety").into(), wall_state, Op::WallAccent)
 }
 
 pub(crate) fn rows() -> Vec<Row> {
@@ -30,7 +39,7 @@ fn update(rows: &mut Vec<Row>, locked: bool) -> bool {
     let Some(i) = rows.iter().position(|r| matches!(r, Row::Header(s) if s == heading())) else { return false };
     let start = i + 1;
     let count = match &rows[start..] {
-        [Row::Swatches(0), Row::Swatches(1), Row::Item(_, _, Cmd::ResetColors), ..] if locked => 3,
+        [Row::Swatches(0), Row::Swatches(1), Row::Item(_, _, Cmd::ResetColors), Row::Switch(_, _, Op::WallAccent), ..] if locked => 4,
         [Row::Info(..), ..] if !locked => 1,
         _ => return false,
     };
@@ -64,8 +73,8 @@ mod tests {
         let n = page.len();
         assert!(update(&mut page, true));
         assert!(!update(&mut page, true));
-        assert_eq!(page.len(), n - 2);
-        assert!(!page.iter().any(|r| matches!(r, Row::Swatches(_) | Row::Item(_, _, Cmd::ResetColors))));
+        assert_eq!(page.len(), n - 3);
+        assert!(!page.iter().any(|r| matches!(r, Row::Swatches(_) | Row::Item(_, _, Cmd::ResetColors) | Row::Switch(_, _, Op::WallAccent))));
         assert!(page.iter().any(|r| matches!(r, Row::Info(..))));
         assert!(update(&mut page, false));
         assert!(!update(&mut page, false));

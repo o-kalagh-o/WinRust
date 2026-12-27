@@ -75,7 +75,7 @@ pub(crate) unsafe fn drop_gone(h: HWND) {
         // not under an open menu or a name box: they belong to a row
         if !s.recent || s.menu.is_some() || s.rename.is_some() || s.purge.is_some() { return false; }
         s.sel = recent::drop_gone(&mut s.results, s.sel, &gone);
-        s.top = s.top.min(s.results.len().saturating_sub(MAX_ROWS)).min(s.sel);
+        s.top = s.top.min(s.results.len().saturating_sub(max_rows())).min(s.sel);
         s.recent = !s.results.is_empty();
         s.th = target_height(s);
         true
@@ -92,7 +92,7 @@ pub(crate) unsafe fn show(h: HWND, run: bool) {
         let mut mi: MONITORINFO = zeroed();
         mi.cbSize = size_of::<MONITORINFO>() as u32;
         GetMonitorInfoW(mon, &mut mi);
-        let w = st(|s| (W as f32 * s.scale) as i32);
+        let w = st(|s| (card_w() as f32 * s.scale) as i32);
         (mi.rcWork.left + (mi.rcWork.right - mi.rcWork.left - w) / 2, mi.rcWork.top + (mi.rcWork.bottom - mi.rcWork.top) / 5)
     };
     let pins = if run { Vec::new() } else { winrust_common::search::pins() };
@@ -123,7 +123,7 @@ pub(crate) unsafe fn show(h: HWND, run: bool) {
             (s.height, s.alpha, s.ta, s.slide, s.x, s.y, s.last) = (s.th, 1.0, 1.0, 0.0, x, y, None);
         }
     });
-    let (w, hgt, slide, alpha) = st(|s| ((W as f32 * s.scale) as i32, s.height as i32, s.slide as i32, s.alpha));
+    let (w, hgt, slide, alpha) = st(|s| ((card_w() as f32 * s.scale) as i32, s.height as i32, s.slide as i32, s.alpha));
     SetLayeredWindowAttributes(h, 0, (alpha * 255.0).round() as u8, LWA_ALPHA);
     SetWindowPos(h, HWND_TOPMOST, x, y + slide, w, hgt, SWP_SHOWWINDOW);
     winrust_common::fg::force(h); // a plain SetForegroundWindow may be refused: the card shows, typing goes elsewhere (#72)
@@ -177,7 +177,7 @@ pub(crate) unsafe fn step(h: HWND) {
         }
         menu_anim::step_menu(s, dt, winrust_common::motion::enabled(), &mut moving);
         let gone = s.ta == 0.0 && s.alpha == 0.0;
-        (s.alpha, s.x, s.y + s.slide as i32, (W as f32 * s.scale) as i32, s.height.round() as i32, moving, gone, s.round_with_region)
+        (s.alpha, s.x, s.y + s.slide as i32, (card_w() as f32 * s.scale) as i32, s.height.round() as i32, moving, gone, s.round_with_region)
     });
     SetLayeredWindowAttributes(h, 0, (alpha * 255.0).round() as u8, LWA_ALPHA);
     // no z-order change: show() put the card on top, and raising it every frame covered the IME candidate list (#138)

@@ -338,22 +338,12 @@ mod tests {
     }
 
     #[test]
-    fn a_screenshot_opens_in_snipping_tool_then_paint() {
-        let app = |class: &str, id: &str| (class.to_string(), id.to_string());
-        let all = [app("AppXphotos", "Microsoft.Windows.Photos_8wekyb3d8bbwe!App"), app("AppXpaint", "Microsoft.Paint_8wekyb3d8bbwe!App"), app("AppXsnip", "Microsoft.ScreenSketch_8wekyb3d8bbwe!App")];
-        assert_eq!(crate::shot::editor_class(&all).as_deref(), Some("AppXsnip"));
-        assert_eq!(crate::shot::editor_class(&all[..2]).as_deref(), Some("AppXpaint"));
-        assert_eq!(crate::shot::editor_class(&all[..1]), None); // a viewer is no editor: the file's own "edit" then
-    }
-
-    #[test]
     fn the_desktop_corner_is_there_with_the_dock_but_not_in_full_screen() {
         let wanted = crate::mac::corner_wanted;
-        assert!(wanted(false, true, true, false)); // the dock is up, over the desktop or over a maximized app
-        assert!(!wanted(true, true, true, false)); // a film has the screen: that corner is its "leave full screen"
-        assert!(!wanted(false, false, true, false)); // the dock is down
-        assert!(!wanted(false, true, true, true)); // an area of the screen is being picked
-        assert!(!wanted(false, true, false, false)); // WinRust's own bar has no such corner
+        assert!(wanted(false, true, true)); // the dock is up, over the desktop or over a maximized app
+        assert!(!wanted(true, true, true)); // a film has the screen: that corner is its "leave full screen"
+        assert!(!wanted(false, false, true)); // the dock is down
+        assert!(!wanted(false, true, false)); // WinRust's own bar has no such corner
     }
 
     #[test]

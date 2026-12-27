@@ -16,7 +16,7 @@ mod sections_more;
 pub(crate) use cards::{card_at, card_count, card_rect, click_card, close_view, go_cards, home_max_scroll, is_home, open_view, page_title, paint_home, refresh_index, subtitle, with_index};
 
 /// Toggle descriptors for `Op::BarFlag(id)`: `(file, inverted)`.
-/// Special IDs handled explicitly: 0 (Island), 1 (IslandHud), 47 (PrtScRegion), 49/50 (ShotClip/File), 53..=57 (clock).
+/// Special IDs handled explicitly: 0 (Island), 1 (IslandHud), 53..=57 (clock).
 const FLAGS: &[(usize, &str, bool)] = &[
     (2, "topbar-island-stats.txt", false),
     (3, "topbar-island-fullscreen.txt", false),
@@ -60,11 +60,6 @@ const FLAGS: &[(usize, &str, bool)] = &[
     (41, "topbar-no-alttab-hover.txt", true),
     (42, "topbar-no-toasts.txt", true),
     (43, "topbar-no-low-battery.txt", true),
-    (44, "topbar-no-snip.txt", true),
-    (45, "topbar-shot-lens.txt", false),
-    (46, "topbar-shot-always.txt", false),
-    (48, "topbar-prtsc-windows.txt", false),
-    (51, "topbar-record-no-sound.txt", true),
     (58, "topbar-no-sound.txt", true),
     (59, "topbar-no-clock.txt", true),
     (78, "topbar-no-emoji.txt", true),
@@ -77,10 +72,10 @@ const FLAGS: &[(usize, &str, bool)] = &[
     (80, "topbar-cal-clock.txt", false),
     (81, "topbar-cal-no-reminders.txt", false),
     (82, "topbar-cal-no-notifs.txt", false),
-    (89, "topbar-shot-autocopy.txt", false),
     (98, "topbar-no-bar-hibernate.txt", true),
     (99, "topbar-join-copies.txt", false), // 90..=96 are the Start power buttons, 97 the tiler
     (102, "topbar-cal-jump.txt", true), // on: the months glide
+    (105, "topbar-show-desktop.txt", false), // the slim Show desktop strip right of the clock
 ];
 fn appdata_dir() -> Option<PathBuf> {
     std::env::var_os("APPDATA").map(PathBuf::from)
@@ -206,9 +201,6 @@ pub(super) fn flag_state(id: u8) -> Option<bool> {
     let on = match id {
         0 => read_opt("topbar-island.txt") != 0,
         1 => island_hud_on(),
-        47 => read_opt("topbar-prtsc-region.txt") == 1,
-        49 => read_opt("topbar-shot-no-clipboard.txt") == 0,
-        50 => read_opt("topbar-shot-no-file.txt") == 0,
         53 => clock_format().seconds,
         54 => clock_format().weekday,
         55 => clock_format().week,
@@ -232,17 +224,6 @@ pub(crate) fn toggle_flag(id: u8) {
         // topbar-island-quiet.txt stays as it is: 0 follows this switch, so an island switched off is silent too (#3417)
         0 => write_opt("topbar-island.txt", (read_opt("topbar-island.txt") == 0) as u32, 0),
         1 => write_opt("topbar-island-quiet.txt", if island_hud_on() { 1 } else { 2 }, 0),
-        47 => write_opt("topbar-prtsc-region.txt", if read_opt("topbar-prtsc-region.txt") == 1 { 2 } else { 1 }, 0),
-        49 => {
-            let next = (read_opt("topbar-shot-no-clipboard.txt") == 0) as u32;
-            write_opt("topbar-shot-no-clipboard.txt", next, 0);
-            if next != 0 { write_opt("topbar-shot-no-file.txt", 0, 0); }
-        }
-        50 => {
-            let next = (read_opt("topbar-shot-no-file.txt") == 0) as u32;
-            write_opt("topbar-shot-no-file.txt", next, 0);
-            if next != 0 { write_opt("topbar-shot-no-clipboard.txt", 0, 0); }
-        }
         53..=57 => {
             let mut f = clock_format();
             match id {
@@ -334,16 +315,16 @@ mod tests {
         assert_eq!(cards::grid_cols(460), 2);
         assert_eq!(cards::grid_cols(680), 2);
         assert_eq!(cards::grid_cols(860), 2);
-        assert_eq!(card_count(), 9);
+        assert_eq!(card_count(), 8);
     }
 
     #[test]
-    fn shot_autocopy_flag_defaults_off_and_persists() {
-        let dir = std::env::temp_dir().join(format!("wr_shot_autocopy_opt_test_{}", std::process::id()));
+    fn show_desktop_flag_defaults_off_and_persists() {
+        let dir = std::env::temp_dir().join(format!("wr_show_desktop_opt_test_{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
-        let &(_, file, inv) = FLAGS.iter().find(|f| f.0 == 89).unwrap();
-        assert_eq!(file, "topbar-shot-autocopy.txt");
+        let &(_, file, inv) = FLAGS.iter().find(|f| f.0 == 105).unwrap();
+        assert_eq!(file, "topbar-show-desktop.txt");
         assert!(!inv);
         assert_eq!(read_opt_in(&dir, file), None);
         write_opt_in(&dir, file, 1);
@@ -410,7 +391,7 @@ mod tests {
         assert!(sel.is_some_and(|i| i < 3));
         // Choice 29 must not collide with any other BarOpt choice ID in sections, editors, or enhancements.
         let mut seen = HashSet::new();
-        for view in [cards::TopbarView::Island, cards::TopbarView::Position, cards::TopbarView::Buttons, cards::TopbarView::Windows, cards::TopbarView::Shots, cards::TopbarView::Clock, cards::TopbarView::More, cards::TopbarView::Enhancements] {
+        for view in [cards::TopbarView::Island, cards::TopbarView::Position, cards::TopbarView::Buttons, cards::TopbarView::Windows, cards::TopbarView::Clock, cards::TopbarView::More, cards::TopbarView::Enhancements] {
             for row in sections::rows_for(view) {
                 let inner = match row { Row::Hint(r, _) => *r, other => other };
                 if let Row::Cycle(_, _, Op::BarOpt(id)) = inner {

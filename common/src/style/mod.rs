@@ -19,6 +19,8 @@ mod palette;
 mod screens;
 mod storage;
 mod themes;
+pub mod titlebar;
+pub mod wallpaper_accent;
 mod windows_looks;
 mod classic;
 pub use classic::finish;
@@ -225,6 +227,8 @@ pub fn set_style(s: Style) {
 /// Notify windows after the effective look changes.
 pub fn broadcast() {
     crate::terminal::sync();
+    invalidate_colors(); // the colours just saved, not a cached copy, go to the title bars
+    titlebar::sync();
     unsafe { PostMessageW(HWND_BROADCAST, msg(), 0, 0) };
 }
 
