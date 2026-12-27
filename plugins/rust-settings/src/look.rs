@@ -6,6 +6,7 @@ use winrust_common::style::{self as st, ALL, AUTOHIDES, CORNERS, ICON_SIZES, OPA
 
 mod appearance;
 pub(crate) mod colors;
+pub(crate) mod search;
 pub(crate) use appearance::{Appearance, appearance_rows};
 
 /// The gallery: GALLERY_COLS cards a line, each line two rows tall.
@@ -89,6 +90,7 @@ fn value<const N: u8>() -> String {
 
 /// The values of bar setting `id` and the current one.
 pub(super) fn choices(id: u8) -> (Vec<String>, Option<usize>) {
+    if id >= search::WIDTH_ID { return search::choices(id); }
     let off = || t!("Нет", "Off", ar: "إيقاف", ja: "オフ", pt: "Não", zh: "关闭", es: "No", de: "Aus", fr: "Non", tr: "Kapalı", tw: "關閉", ko: "끔", uk: "Вимк.", pl: "Wył.").to_string();
     let always = || t!("Всегда", "Always", ar: "دائمًا", ja: "常に", pt: "Sempre", zh: "始终", es: "Siempre", de: "Immer", fr: "Toujours", tr: "Her zaman", tw: "一律", ko: "항상", uk: "Завжди", pl: "Zawsze").to_string();
     let pct = |v: &[u8]| v.iter().map(|v| format!("{v} %")).collect::<Vec<_>>();
@@ -133,6 +135,7 @@ pub(super) fn choices(id: u8) -> (Vec<String>, Option<usize>) {
 }
 
 pub(super) fn choose(id: u8, i: usize) {
+    if id >= search::WIDTH_ID { search::choose(id, i); return; }
     let res = match id {
         0 => SIDES.get(i).copied().map_or(Ok(()), st::try_set_side),
         1 => AUTOHIDES.get(i).copied().map_or(Ok(()), st::try_set_autohide_mode),

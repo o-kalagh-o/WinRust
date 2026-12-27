@@ -108,7 +108,7 @@ pub(crate) fn pages_for(build: impl Fn(usize) -> bool) -> Vec<Page> {
             rows: rows(PERSONAL_PAGE, &|| {
                 let mut rows = look::appearance_rows();
                 rows.extend(look::colors::rows());
-                rows.extend(look::personal_rows());
+                rows.extend(look::personal_rows()); rows.extend(look::search::rows());
                 rows.push(head(t!("Окна", "Windows", ja: "ウィンドウ", pt: "Janelas", zh: "窗口", es: "Ventanas", de: "Fenster", fr: "Fenêtres", tr: "Pencereler", tw: "視窗", ko: "창", uk: "Вікна", pl: "Windows")));
                 rows.push(topbar_opts::tiler::row());
                 rows.extend(startmenu_rows::rows());
