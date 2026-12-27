@@ -25,7 +25,7 @@ pub(super) fn history_h(s: &St) -> i32 {
 }
 pub(super) fn chip(i: usize, n: usize, scale: f32) -> RECT {
     let p = |v: i32| (v as f32 * scale).round() as i32;
-    let w = ((W - 28) / n as i32).min(192);
+    let w = ((layout::width() - 28) / n as i32).min(192);
     RECT { left: p(14 + i as i32 * w), right: p(14 + (i as i32 + 1) * w - 5), top: p(9), bottom: p(35) }
 }
 impl St {
@@ -227,7 +227,7 @@ pub(super) unsafe fn press(h: HWND, x: i32, y: i32, drag: bool) -> bool {
             }
             return true;
         }
-        if !drag && y >= top + p(INPUT_H) {
+        if !drag && y >= top + p(layout::input_h()) {
             return false;
         }
         let widths = positions(dc, s.fonts[F_INPUT], &s.text);
