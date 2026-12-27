@@ -157,37 +157,6 @@ fn idle_dimming_controls_appear_in_theme_section() {
 }
 
 #[test]
-fn snip_toggle_label_follows_snip_shortcut() {
-    use i18n::shortcuts::{Action, MOD_CONTROL, MOD_SHIFT, NONE, Shortcut};
-    let shot = Action::BarScreenshot.default();
-    let snip = Action::BarSnip.default();
-    assert!(snip_toggle_label(snip, shot).contains("Win+Shift+S / PrtSc"));
-    assert!(snip_toggle_label(Shortcut::new(MOD_CONTROL | MOD_SHIFT, b'4' as u32), shot).contains("Ctrl+Shift+4 / PrtSc"));
-    assert!(snip_toggle_label(snip, Shortcut::new(MOD_CONTROL | MOD_SHIFT, b'P' as u32)).contains("Win+Shift+S / Ctrl+Shift+P"));
-    let snip_off = snip_toggle_label(NONE, shot);
-    assert!(!snip_off.contains("Win+Shift+S") && !snip_off.contains("none") && snip_off.contains("PrtSc"), "{snip_off}");
-    let shot_off = snip_toggle_label(snip, NONE);
-    assert!(shot_off.contains("Win+Shift+S") && !shot_off.contains("PrtSc") && !shot_off.contains("none"), "{shot_off}");
-    let both_off = snip_toggle_label(NONE, NONE);
-    assert!(!both_off.contains("Win+Shift+S") && !both_off.contains("PrtSc") && !both_off.contains("none"), "{both_off}");
-}
-
-#[test]
-fn screenshot_shortcut_rejects_conflicts() {
-    use i18n::shortcuts::{Action, MOD_CONTROL, MOD_SHIFT, Shortcut};
-    let mut t = i18n::shortcuts::defaults();
-    let f3 = Shortcut::new(0, 0x72);
-    t[Action::BarPinClipboard as usize] = f3;
-    assert_eq!(check_screenshot_shortcut(Action::BarPinsVisible, f3, &t, false), Err(Action::BarPinClipboard));
-    assert_eq!(check_screenshot_shortcut(Action::BarPinClipboard, f3, &t, false), Ok(()));
-    assert_eq!(check_screenshot_shortcut(Action::BarScreenshot, Action::BarSnip.default(), &t, false), Err(Action::BarSnip));
-    assert_eq!(check_screenshot_shortcut(Action::BarScreenshot, Action::BarTile.default(), &t, false), Err(Action::BarTile));
-    assert_eq!(check_screenshot_shortcut(Action::BarScreenshot, Action::BarScreenshot.default(), &t, false), Ok(()));
-    assert_eq!(check_screenshot_shortcut(Action::BarScreenshot, Shortcut::new(MOD_CONTROL | MOD_SHIFT, b'P' as u32), &t, false), Ok(()));
-    assert!(shot_conflict_msg(Action::BarSnip).contains(Action::BarSnip.label()));
-}
-
-#[test]
 fn the_wheel_glides_to_its_place_and_stops_there() {
     assert_eq!(glide_step(0, 0, 16), 0);
     let first = glide_step(0, 100, 16);

@@ -108,7 +108,6 @@ mod rows;
 mod rows_bar;
 mod rows_extra;
 mod rows_look;
-mod screenshots;
 mod scroll;
 mod snapshot;
 mod wnd;
@@ -123,10 +122,8 @@ use nav::*;
 use nav::{activate, frame, hit}; // ours, not the bar's of the same name
 use reset::*;
 use rows::*;
-use screenshots::*;
 
 pub(crate) use dialogs::{ask_color, pick_file};
-pub(crate) use screenshots::record_key;
 pub(crate) use wnd::{bar_settings, is_open};
 
 /// True when the "Prevent changes to Taskbar and Start Menu Settings" GPO is on: the bar's settings are read-only.
@@ -217,7 +214,7 @@ fn title() -> &'static str {
 }
 
 /// (glyph, name, what it holds) of each section, in order.
-fn sections() -> [(&'static str, &'static str, &'static str); 12] {
+fn sections() -> [(&'static str, &'static str, &'static str); 11] {
     rows_look::named([
         ("\u{E790}", t!("Тема и цвета", "Theme and colors", ar: "السمة والألوان", ja: "テーマと色", pt: "Tema e cores", zh: "主题与颜色", es: "Tema y colores", de: "Design und Farben", fr: "Thème et couleurs", tr: "Tema ve renkler", tw: "佈景主題與色彩", ko: "테마 및 색상", uk: "Тема й кольори", pl: "Motyw i kolory"), t!("Готовый вид панели и окон и ваши цвета поверх него", "A ready-made look for the bar and windows, and your colors on top", ar: "مظهر جاهز للشريط والنوافذ، وألوانك فوقه", ja: "バーとウィンドウのできあいの外観と、その上に適用する色", pt: "Uma aparência pronta para a barra e as janelas, e suas cores por cima", zh: "任务栏和窗口的现成外观，以及在其上的自定义颜色", es: "Un aspecto listo para la barra y las ventanas, y tus colores encima", de: "Ein fertiges Aussehen für Leiste und Fenster, darüber Ihre Farben", fr: "Une apparence prête à l’emploi pour la barre et les fenêtres, personnalisée avec vos couleurs", tr: "Çubuk ve pencereler için hazır görünüm; üstüne kendi renklerini ekle", tw: "工作列與視窗的現成外觀，以及套用在其上的自訂色彩", ko: "작업 표시줄과 창의 기본 모양 및 사용자 지정 색상", uk: "Готовий вигляд панелі й вікон та ваші кольори поверх нього", pl: "Gotowy wygląd paska i okien, a na nim Twoje kolory")),
         ("\u{E8F1}", t!("Сохранённые виды", "Saved looks", ar: "المظاهر المحفوظة", ja: "保存した外観", pt: "Aparências salvas", zh: "已保存的外观", es: "Aspectos guardados", de: "Gespeicherte Designs", fr: "Apparences enregistrées", tr: "Kayıtlı görünümler", tw: "已儲存的外觀", ko: "저장된 모양", uk: "Збережені вигляди", pl: "Zapisane wyglądy"), t!("Свои наборы на любое настроение", "Your own looks for any mood", ar: "مظاهرك الخاصة لأي مزاج", ja: "気分に合わせたオリジナルの外観", pt: "Suas próprias aparências para qualquer humor", zh: "随心保存自己的外观", es: "Tus propias apariencias para cada momento", de: "Eigene Designs für jede Stimmung", fr: "Vos apparences, selon vos envies", tr: "Her ruh hâline bir görünüm", tw: "依心情儲存自己的外觀", ko: "원하는 모양을 저장하고 다시 사용", uk: "Власні набори під будь-який настрій", pl: "Własne wyglądy na każdy nastrój")),
@@ -225,7 +222,6 @@ fn sections() -> [(&'static str, &'static str, &'static str); 12] {
         ("\u{E8A9}", t!("Кнопки на панели", "Buttons on the bar", ar: "الأزرار على الشريط", ja: "バーのボタン", pt: "Botões na barra", zh: "任务栏按钮", es: "Botones de la barra", de: "Schaltflächen in der Leiste", fr: "Boutons de la barre", tr: "Çubuktaki düğmeler", tw: "工作列按鈕", ko: "작업 표시줄 버튼", uk: "Кнопки на панелі", pl: "Przyciski na pasku"), t!("Где они стоят и какие видны", "Where they sit and which are shown", ar: "مكانها وأيها يُعرض", ja: "ボタンの位置と表示するもの", pt: "Onde ficam e quais aparecem", zh: "按钮的位置以及显示哪些", es: "Dónde van y cuáles se muestran", de: "Wo sie stehen und welche angezeigt werden", fr: "Leur position et ceux qui sont affichés", tr: "Nerede duracaklar ve hangileri görünecek?", tw: "按鈕的位置與顯示項目", ko: "버튼 위치와 표시할 항목", uk: "Де розташовані та які показано", pl: "Gdzie są i które są widoczne")),
         ("\u{E7F4}", t!("Окна и уведомления", "Windows and notifications", ar: "النوافذ والإشعارات", ja: "ウィンドウと通知", pt: "Janelas e notificações", zh: "窗口与通知", es: "Ventanas y notificaciones", de: "Fenster und Benachrichtigungen", fr: "Fenêtres et notifications", tr: "Pencereler ve bildirimler", tw: "視窗與通知", ko: "창 및 알림", uk: "Вікна та сповіщення", pl: "Okna i powiadomienia"), t!("Как ведут себя окна, мониторы и уведомления", "How windows, monitors and notifications behave", ar: "كيفية تصرف النوافذ والشاشات والإشعارات", ja: "ウィンドウ、モニター、通知の動作", pt: "Como janelas, monitores e notificações se comportam", zh: "窗口、显示器和通知的行为", es: "Cómo se comportan las ventanas, los monitores y las notificaciones", de: "Wie sich Fenster, Monitore und Benachrichtigungen verhalten", fr: "Comportement des fenêtres, des écrans et des notifications", tr: "Pencereler, ekranlar ve bildirimler nasıl davransın?", tw: "視窗、顯示器與通知的運作方式", ko: "창, 모니터 및 알림 동작 설정", uk: "Як поводяться вікна, монітори та сповіщення", pl: "Jak zachowują się okna, monitory i powiadomienia")),
         ("\u{E7F8}", t!("Динамический остров", "Dynamic Island", ar: "Dynamic Island", ja: "ダイナミック アイランド", pt: "Ilha dinâmica", zh: "灵动岛", es: "Isla dinámica", tw: "動態島", uk: "Динамічний острів", de: "Dynamic Island", pl: "Dynamiczna wyspa"), t!("Капсула вверху экрана: часы, музыка, батарея", "A pill at the top of the screen: clock, music, battery", ar: "كبسولة في أعلى الشاشة: الساعة، الموسيقى، البطارية", ja: "画面上部のピル: 時計、音楽、バッテリー", pt: "Uma cápsula no topo da tela: relógio, música, bateria", zh: "屏幕顶部的胶囊：时钟、音乐、电池", es: "Una cápsula en la parte superior de la pantalla: reloj, música, batería", tw: "螢幕頂端的膠囊列：時鐘、音樂、電池", uk: "Капсула вгорі екрана: годинник, музика, батарея", fr: "Une pastille en haut de l’écran : horloge, musique, batterie", de: "Eine Pille oben auf dem Bildschirm: Uhr, Musik, Akku", tr: "Ekranın üstünde bir hap: saat, müzik, pil", pl: "Pigułka u góry ekranu: zegar, muzyka, bateria")),
-        ("\u{E722}", t!("Снимки экрана", "Screenshots", ar: "لقطات الشاشة", tw: "螢幕擷取畫面", zh: "截图", es: "Capturas de pantalla", uk: "Знімки екрана", fr: "Captures d’écran", de: "Bildschirmfotos", tr: "Ekran görüntüleri", pl: "Zrzuty ekranu"), t!("Клавиша, куда сохранять и формат", "Hotkey, where to save and format", ar: "مفتاح الاختصار ومكان الحفظ والتنسيق", tw: "快速鍵、儲存位置與格式", zh: "快捷键、保存位置与格式", es: "Atajo, dónde guardar y formato", uk: "Клавіша, куди зберігати й формат", fr: "Raccourci, destination et format", de: "Tastenkürzel, Speicherort und Format", tr: "Kısayol, kayıt yeri ve biçim", pl: "Skrót, miejsce zapisu i format")),
         ("\u{E774}", t!("Язык", "Language", ar: "اللغة", ja: "言語", pt: "Idioma", zh: "语言", es: "Idioma", de: "Sprache", fr: "Langue", tr: "Dil", tw: "語言", ko: "언어", uk: "Мова", pl: "Język"), t!("Язык всех программ WinRust", "The language of every WinRust program", ar: "لغة كل برامج WinRust", ja: "すべての WinRust プログラムの言語", pt: "O idioma de todos os programas da WinRust", zh: "所有 WinRust 程序的语言", es: "El idioma de todos los programas de WinRust", de: "Die Sprache aller WinRust-Programme", fr: "Langue de tous les programmes WinRust", tr: "Tüm WinRust programlarının dili", tw: "所有 WinRust 程式的語言", ko: "모든 WinRust 프로그램의 언어", uk: "Мова всіх програм WinRust", pl: "Język wszystkich programów WinRust")),
         ("\u{E777}", t!("Сброс", "Reset", ar: "إعادة تعيين", ja: "リセット", pt: "Restaurar", zh: "重置", es: "Restablecer", de: "Zurücksetzen", fr: "Réinitialiser", tr: "Sıfırla", tw: "重設", ko: "초기화", uk: "Скидання", pl: "Resetuj"), t!("Тема, цвета, панель. Сохранённые виды останутся", "Theme, colors, bar. Saved looks stay", ar: "السمة والألوان والشريط. تبقى المظاهر المحفوظة", ja: "テーマ、色、バー。保存した外観は残ります", pt: "Tema, cores, barra. As aparências salvas permanecem", zh: "主题、颜色、任务栏。已保存的外观保留", es: "Tema, colores, barra. Los aspectos guardados se conservan", de: "Design, Farben, Leiste. Gespeicherte Designs bleiben erhalten", fr: "Thème, couleurs et barre. Les apparences enregistrées sont conservées", tr: "Tema, renkler ve çubuk sıfırlanır. Kayıtlı görünümler kalır", tw: "佈景主題、色彩、工作列。已儲存的外觀會保留", ko: "테마, 색상, 작업 표시줄을 초기화합니다. 저장한 모양은 유지됩니다.", uk: "Тема, кольори, панель. Збережені вигляди залишаться", pl: "Motyw, kolory, pasek. Zapisane wyglądy zostają")),
         ("\u{E700}", t!("Меню панели", "Bar menu", ar: "قائمة الشريط", ja: "バーのメニュー", pt: "Menu da barra", zh: "任务栏菜单", es: "Menú de la barra", de: "Leistenmenü", fr: "Menu de la barre", tr: "Çubuk menüsü", tw: "工作列選單", ko: "작업 표시줄 메뉴", uk: "Меню панелі", pl: "Menu paska"), t!("Что открывает правый клик по панели, и в каком порядке", "What a right click on the bar opens, and in what order", ar: "ما يفتحه النقر الأيمن على الشريط، وبأي ترتيب", ja: "バーを右クリックしたときの項目とその順序", pt: "O que um clique direito na barra abre, e em que ordem", zh: "右键点击任务栏打开的内容及其顺序", es: "Lo que abre un clic derecho en la barra, y en qué orden", de: "Was ein Rechtsklick auf die Leiste öffnet, und in welcher Reihenfolge", fr: "Ce qu'ouvre un clic droit sur la barre, et dans quel ordre", tr: "Çubuğa sağ tıklamanın açtığı şey ve sırası", tw: "在工作列上按一下滑鼠右鍵時會開啟的項目及其順序", ko: "작업 표시줄을 오른쪽 클릭했을 때 열리는 항목과 순서", uk: "Що відкриває правий клік по панелі та в якому порядку", pl: "Co otwiera prawy przycisk na pasku i w jakiej kolejności")),
@@ -288,4 +284,14 @@ fn pct(v: impl std::fmt::Display) -> String {
 fn menu_preview_h() -> i32 {
     let preview = MENU_ROWS.with_borrow(|entries| crate::barmenu::shown(entries, |_| true));
     12 + preview.iter().map(|(_, sep)| if *sep { 9 } else { 0 } + crate::fly::menu_row_h()).sum::<i32>()
+}
+
+/// Opens the tray hide list (one exe name or icon GUID per line) in Notepad, writing a template on first use.
+pub(super) unsafe fn edit_hide_file() {
+    let file = appdata_file("topbar-hide-tray-icons.txt");
+    if !file.is_file() {
+        let _ = std::fs::write(&file, "# Tray icons to hide, one per line: an exe name (steam.exe) or a GUID as 32 hex digits.\n# Restart the bar to apply.\n");
+    }
+    let notepad = std::path::PathBuf::from(std::env::var_os("SystemRoot").unwrap_or_default()).join(r"System32\notepad.exe");
+    i18n::launch::executable_args(&notepad, &[&file.to_string_lossy()]);
 }

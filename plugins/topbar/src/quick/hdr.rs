@@ -29,8 +29,7 @@ fn hdr_text(done: usize) -> &'static str {
 }
 
 pub(crate) unsafe fn hdr_notice(bar: HWND, done: usize) {
-    crate::shot::forget_notice(); // the tip is no picture notice: a click on it opens nothing
-    crate::shot::say(bar, hdr_text(done).to_string());
+    crate::popups::say(bar, hdr_text(done).to_string());
 }
 
 #[cfg(test)]

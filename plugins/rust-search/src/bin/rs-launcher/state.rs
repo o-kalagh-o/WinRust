@@ -15,6 +15,10 @@ pub(crate) fn c_bg() -> Rgb {
 pub(crate) fn c_border() -> Rgb {
     cr(pal().line)
 }
+/// The card's 1px outline: the theme line tinted with the accent, so it follows the style without shouting.
+pub(crate) fn c_outline() -> Rgb {
+    cr(mixc(pal().line, pal().accent, 0.35))
+}
 pub(crate) fn c_sel() -> Rgb {
     cr(pal().active)
 }
@@ -37,14 +41,11 @@ pub(crate) fn c_menu_hot() -> Rgb {
     cr(pal().active)
 }
 
-// logical pixels; multiplied by the screen scale when used
-pub(crate) const W: i32 = 680;
-pub(crate) const INPUT_H: i32 = 64;
-pub(crate) const ROW_H: i32 = 52;
-pub(crate) const PAD: i32 = 8;
-pub(crate) const FOOT_H: i32 = 34;
+// logical pixels; multiplied by the screen scale when used. Card width/heights/place: `card::Card` (search-card.txt).
+pub(crate) const PAD: i32 = 6;
+pub(crate) const INPUT_LEFT: i32 = 50; // where the typed text starts, after the search glyph
 pub(crate) const MAX_ROWS: usize = 7;
-pub(crate) const RADIUS: i32 = 14;
+pub(crate) const RADIUS: i32 = 12;
 
 pub(crate) const T_DEBOUNCE: usize = 1;
 pub(crate) const T_ANIM: usize = 2;
@@ -60,6 +61,7 @@ pub(crate) const F_HINT: usize = 4;
 
 #[derive(Default)]
 pub(crate) struct St {
+    pub(crate) card: Card,
     pub(crate) scale: f32,
     pub(crate) round_with_region: bool, // DWM could not round the corners (Windows 10): clip with a region instead
     pub(crate) fonts: [isize; 5],
@@ -189,11 +191,12 @@ pub(crate) fn run_labels(line: &str, src: Option<run::Src>) -> (String, String) 
 pub(crate) fn target_height(s: &St) -> f32 {
     let p = |v: i32| v as f32 * s.scale;
     let rows = s.results.len().clamp(1, MAX_ROWS) as i32;
-    let base = p(history_h(s)) + if s.text.is_empty() && s.results.is_empty() { p(INPUT_H) } else { p(INPUT_H + PAD + rows * ROW_H + if s.results.is_empty() { PAD } else { FOOT_H }) };
+    let foot = s.card.foot_h(s.results.len(), s.recent, s.run || s.rename.is_some());
+    let base = p(history_h(s)) + if s.text.is_empty() && s.results.is_empty() { p(s.card.input_h) } else { p(s.card.input_h + PAD + rows * s.card.row_h + if s.results.is_empty() { PAD } else { foot }) };
     if s.purge.is_some() {
-        p(history_h(s)+INPUT_H + PAD + PANEL_H)
+        p(history_h(s)+s.card.input_h + PAD + PANEL_H)
     } else if let Some(m) = &s.menu {
-        base.max(p(history_h(s)+INPUT_H + PAD + MENU_PAD * 2 + m.len as i32 * MENU_ITEM_H + 6))
+        base.max(p(history_h(s)+s.card.input_h + PAD + MENU_PAD * 2 + m.len as i32 * MENU_ITEM_H + 6))
     } else {
         base
     }

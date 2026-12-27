@@ -35,7 +35,7 @@ pub(crate) static ICONS_DONE: std::sync::Mutex<Vec<(String, isize)>> = std::sync
 /// (a switch drops the old one), so `ime_follow` is called from all of those places, not only at the start of a composition.
 pub(crate) unsafe fn place_ime(h: HWND) {
     use windows_sys::Win32::UI::Input::Ime::{CANDIDATEFORM, CFS_CANDIDATEPOS, CFS_POINT, COMPOSITIONFORM, ImmGetContext, ImmReleaseContext, ImmSetCandidateWindow, ImmSetCompositionWindow};
-    let (scale, font, text, cursor, extra) = st(|s| (s.scale, s.fonts[F_INPUT], s.text.clone(), s.cursor(), history_h(s)));
+    let (scale, font, text, cursor, extra, input_h) = st(|s| (s.scale, s.fonts[F_INPUT], s.text.clone(), s.cursor(), history_h(s), s.card.input_h));
     let start = st(|s| s.edit.composing.as_ref().map_or(cursor, |c| c.shown.start)); // the list stays under the start of the word
     let p = |v: i32| (v as f32 * scale).round() as i32;
     let mut rc: RECT = zeroed();
@@ -46,13 +46,13 @@ pub(crate) unsafe fn place_ime(h: HWND) {
     let widths = editor::positions(dc, font, &text);
     ReleaseDC(h, dc);
     let left = st(|s| {
-        s.edit.offset = editor::scroll(s.edit.offset, widths[cursor], *widths.last().unwrap(), rc.right - p(86));
+        s.edit.offset = editor::scroll(s.edit.offset, widths[cursor], *widths.last().unwrap(), rc.right - p(INPUT_LEFT + 18));
         s.edit.offset
     });
-    let x = p(58) + (widths[start] - left).max(0) + p(2);
+    let x = p(INPUT_LEFT) + (widths[start] - left).max(0) + p(2);
     // the composition runs at the input row's baseline; the candidate list opens just under the whole input row, so neither
     // the card nor the typed text hides it (it used to start inside the input box, which read as "jumping to the top")
-    let (top, bottom) = (p(extra + INPUT_H / 2 - 12), p(extra + INPUT_H + 6));
+    let (top, bottom) = (p(extra + input_h / 2 - 10), p(extra + input_h + 6));
     let imc = ImmGetContext(h);
     if !imc.is_null() {
         let mut cf: COMPOSITIONFORM = zeroed();
@@ -189,10 +189,16 @@ pub(crate) unsafe fn ensure_icons(h: HWND) {
             }
             if fi.hIcon.is_null() {
                 let path = wide(&path);
-                SHGetFileInfoW(path.as_ptr(), 0, &mut fi, size_of::<SHFILEINFOW>() as u32, SHGFI_ICON | SHGFI_LARGEICON);
+                fi.hIcon = clean_icon(path.as_ptr(), 0, 0) as _;
+                if fi.hIcon.is_null() {
+                    SHGetFileInfoW(path.as_ptr(), 0, &mut fi, size_of::<SHFILEINFOW>() as u32, SHGFI_ICON | SHGFI_LARGEICON);
+                }
                 if fi.hIcon.is_null() {
                     // no icon of its own (unregistered type, vanished file): the generic one for that extension
-                    SHGetFileInfoW(path.as_ptr(), 0x80, &mut fi, size_of::<SHFILEINFOW>() as u32, SHGFI_ICON | SHGFI_LARGEICON | SHGFI_USEFILEATTRIBUTES);
+                    fi.hIcon = clean_icon(path.as_ptr(), 0x80, SHGFI_USEFILEATTRIBUTES) as _;
+                    if fi.hIcon.is_null() {
+                        SHGetFileInfoW(path.as_ptr(), 0x80, &mut fi, size_of::<SHFILEINFOW>() as u32, SHGFI_ICON | SHGFI_LARGEICON | SHGFI_USEFILEATTRIBUTES);
+                    }
                 }
             }
             ICONS_DONE.lock().unwrap().push((p, fi.hIcon as isize));
@@ -210,8 +216,38 @@ pub(crate) unsafe fn shell_item_icon(name: &str) -> isize {
         return 0;
     }
     let mut fi: SHFILEINFOW = zeroed();
-    SHGetFileInfoW(pidl as *const u16, 0, &mut fi, size_of::<SHFILEINFOW>() as u32, SHGFI_PIDL | SHGFI_ICON | SHGFI_LARGEICON);
+    let mut icon = clean_icon(pidl as *const u16, 0, SHGFI_PIDL);
+    if icon == 0 {
+        SHGetFileInfoW(pidl as *const u16, 0, &mut fi, size_of::<SHFILEINFOW>() as u32, SHGFI_PIDL | SHGFI_ICON | SHGFI_LARGEICON);
+        icon = fi.hIcon as isize;
+    }
     CoTaskMemFree(pidl as *const _);
-    fi.hIcon as isize
+    icon
 }
 
+/// The file's own icon without the shortcut arrow: `SHGFI_ICON` on a `.lnk` bakes the link overlay into the
+/// returned HICON, so ask for the system image-list index instead (no `SHGFI_LINKOVERLAY`) and pull that slot
+/// out of the extra-large list with `IImageList::GetIcon(.., ILD_TRANSPARENT)` — no overlay mask, no arrow.
+/// 0 = none (the caller then falls back to `SHGFI_ICON`). Runs on the icon worker (COM is initialized there).
+pub(crate) unsafe fn clean_icon(name: *const u16, attrs: u32, flags: u32) -> isize {
+    let mut fi: SHFILEINFOW = zeroed();
+    let himl = SHGetFileInfoW(name, attrs, &mut fi, size_of::<SHFILEINFOW>() as u32, SHGFI_SYSICONINDEX | SHGFI_LARGEICON | flags);
+    if himl == 0 || fi.iIcon < 0 {
+        return 0;
+    }
+    // IID_IImageList; GetIcon is vtable slot 10, Release slot 2 (after QueryInterface/AddRef).
+    let iid = windows_sys::core::GUID::from_u128(0x46eb_5926_582e_4017_9fdf_e899_8daa_0950);
+    let mut list: *mut std::ffi::c_void = null_mut();
+    if SHGetImageList(SHIL_EXTRALARGE as i32, &iid, &mut list) >= 0 && !list.is_null() {
+        let vtbl = *(list as *const *const usize);
+        let get_icon: unsafe extern "system" fn(*mut std::ffi::c_void, i32, u32, *mut isize) -> i32 = std::mem::transmute(*vtbl.add(10));
+        let release: unsafe extern "system" fn(*mut std::ffi::c_void) -> u32 = std::mem::transmute(*vtbl.add(2));
+        let mut icon: isize = 0;
+        let hr = get_icon(list, fi.iIcon, ILD_TRANSPARENT, &mut icon);
+        release(list);
+        if hr >= 0 && icon != 0 {
+            return icon;
+        }
+    }
+    ImageList_GetIcon(himl as _, fi.iIcon, ILD_TRANSPARENT) as isize
+}

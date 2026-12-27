@@ -15,7 +15,12 @@ thread_local! {
 pub(crate) unsafe extern "system" fn proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
     unsafe {
         match msg {
-            WM_DISPLAYCHANGE | WM_DEVICECHANGE | WM_SETTINGCHANGE => frame::forget_rate(),
+            WM_DISPLAYCHANGE | WM_DEVICECHANGE | WM_SETTINGCHANGE => {
+                frame::forget_rate();
+                if msg == WM_SETTINGCHANGE {
+                    winrust_common::style::wallpaper_accent::on_setting_change(wp);
+                }
+            }
             WM_SIZE if !mini::active() && wp as u32 == SIZE_MINIMIZED => {
                 // There may be no final paint to stop the animation thread.
                 // Leave the display rollback countdown and operation timeouts alone.

@@ -65,9 +65,7 @@ pub(crate) unsafe fn corner_place(bar: HWND) {
     let full = crate::FULLSCREEN.load(Relaxed) || crate::fullscreen_now(bar);
     let mut b: RECT = zeroed();
     GetWindowRect(bar, &mut b);
-    // Not while a region of the screen is being picked either: the corner was raised over the dimmed screen again
-    // every second, so a selection begun in it (the dock's right end, say) showed the desktop instead.
-    if !corner_wanted(full, IsWindowVisible(bar) != 0, crate::mac_dock(), crate::clip::running()) {
+    if !corner_wanted(full, IsWindowVisible(bar) != 0, crate::mac_dock(), false) { // no capture overlay of ours to keep it clear of
         ShowWindow(c, SW_HIDE);
         return;
     }

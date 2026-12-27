@@ -85,6 +85,7 @@ pub(crate) unsafe fn drop_gone(h: HWND) {
 
 pub(crate) unsafe fn show(h: HWND, run: bool) {
     load_mods(h);
+    let card = card::load(); // size/place settings, re-read on every open like the pins and mods
     let (x, y) = {
         let mut pt: POINT = zeroed();
         GetCursorPos(&mut pt);
@@ -92,12 +93,14 @@ pub(crate) unsafe fn show(h: HWND, run: bool) {
         let mut mi: MONITORINFO = zeroed();
         mi.cbSize = size_of::<MONITORINFO>() as u32;
         GetMonitorInfoW(mon, &mut mi);
-        let w = st(|s| (W as f32 * s.scale) as i32);
-        (mi.rcWork.left + (mi.rcWork.right - mi.rcWork.left - w) / 2, mi.rcWork.top + (mi.rcWork.bottom - mi.rcWork.top) / 5)
+        let (scale, w) = st(|s| (s.scale, (card.width as f32 * s.scale) as i32));
+        let x = mi.rcWork.left + (mi.rcWork.right - mi.rcWork.left - w) / 2 + (card.offset_x as f32 * scale) as i32;
+        let y = mi.rcWork.top + (mi.rcWork.bottom - mi.rcWork.top) * card.top_percent / 100 + (card.offset_y as f32 * scale) as i32;
+        (x.clamp(mi.rcWork.left, (mi.rcWork.right - w).max(mi.rcWork.left)), y.clamp(mi.rcWork.top, (mi.rcWork.bottom - (card.input_h as f32 * scale) as i32).max(mi.rcWork.top)))
     };
-    let pins = if run { Vec::new() } else { winrust_common::search::pins() };
-    winrust_common::apps::refresh_if_older(std::time::Duration::from_secs(30)); // apps installed or removed since
+    let pins = if run { Vec::new() } else { winrust_common::search::pins() }; winrust_common::apps::refresh_if_older(std::time::Duration::from_secs(30)); // apps installed or removed since
     st(|s| {
+        s.card = card;
         s.pins = pins;
         s.run = run;
         (s.folder, s.folder_asked) = Default::default(); // read again: it may have changed since
@@ -123,7 +126,7 @@ pub(crate) unsafe fn show(h: HWND, run: bool) {
             (s.height, s.alpha, s.ta, s.slide, s.x, s.y, s.last) = (s.th, 1.0, 1.0, 0.0, x, y, None);
         }
     });
-    let (w, hgt, slide, alpha) = st(|s| ((W as f32 * s.scale) as i32, s.height as i32, s.slide as i32, s.alpha));
+    let (w, hgt, slide, alpha) = st(|s| ((s.card.width as f32 * s.scale) as i32, s.height as i32, s.slide as i32, s.alpha));
     SetLayeredWindowAttributes(h, 0, (alpha * 255.0).round() as u8, LWA_ALPHA);
     SetWindowPos(h, HWND_TOPMOST, x, y + slide, w, hgt, SWP_SHOWWINDOW);
     winrust_common::fg::force(h); // a plain SetForegroundWindow may be refused: the card shows, typing goes elsewhere (#72)
@@ -131,8 +134,7 @@ pub(crate) unsafe fn show(h: HWND, run: bool) {
     KillTimer(h, T_DEACTIVATE); // a re-check left over from an earlier open must not close this card
     SetTimer(h, T_CARET, 530, None);
     start_anim(h);
-    check_recent(h);
-    if run { refresh_programs(h); } else if st(|s| !s.text.is_empty()) { refresh(h); }
+    check_recent(h); if run { refresh_programs(h); } else if st(|s| !s.text.is_empty()) { refresh(h); }
     mods_rt::search_card(!run);
 }
 pub(crate) unsafe fn hide(h: HWND) {
@@ -145,8 +147,7 @@ pub(crate) unsafe fn hide(h: HWND) {
         s.ta = 0.0;
         s.edit.drag = false;
     });
-    start_anim(h);
-    mods_rt::search_card(false);
+    start_anim(h); mods_rt::search_card(false);
 }
 
 pub(crate) fn ease(v: &mut f32, target: f32, k: f32, eps: f32, moving: &mut bool) {
@@ -177,7 +178,7 @@ pub(crate) unsafe fn step(h: HWND) {
         }
         menu_anim::step_menu(s, dt, winrust_common::motion::enabled(), &mut moving);
         let gone = s.ta == 0.0 && s.alpha == 0.0;
-        (s.alpha, s.x, s.y + s.slide as i32, (W as f32 * s.scale) as i32, s.height.round() as i32, moving, gone, s.round_with_region)
+        (s.alpha, s.x, s.y + s.slide as i32, (s.card.width as f32 * s.scale) as i32, s.height.round() as i32, moving, gone, s.round_with_region)
     });
     SetLayeredWindowAttributes(h, 0, (alpha * 255.0).round() as u8, LWA_ALPHA);
     // no z-order change: show() put the card on top, and raising it every frame covered the IME candidate list (#138)
@@ -211,8 +212,7 @@ pub(crate) unsafe fn refresh(h: HWND) {
     if q.trim().is_empty() {
         return apply_recent(h);
     }
-    let hw = h as isize;
-    let mods = st(|s| s.mods.clone());
+    let (hw, mods) = (h as isize, st(|s| s.mods.clone()));
     let scripts: Vec<_> = st(|s| s.scripts.iter().map(|x| x.2.clone()).collect());
     if q.trim_start().starts_with(content::PREFIX) {
         return search_text(h, seq, q);

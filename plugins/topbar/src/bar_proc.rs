@@ -3,7 +3,6 @@
 
 use super::*;
 pub(super) unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
-    if msg == SNIP && matches!(wp, 0 | 1 | 3 | 6) { clip::hint::dismiss(); }
     if matches!(msg, WM_LBUTTONDOWN | WM_LBUTTONUP) { drop_target::bar_press(msg == WM_LBUTTONDOWN); } // a held click of our own is no file drag
     if matches!(msg, WM_LBUTTONDOWN | WM_LBUTTONUP | WM_MBUTTONDOWN) { here::pressed(hwnd); }
     if winrust_common::startmenu::is_changed_message(msg) { fly::start_preferences_changed(); return 0; }
@@ -154,31 +153,10 @@ pub(super) unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, l
             if !fly::any_open() {
                 if let Some(n) = fresh.last() { island::note(&n.app, &n.text); }
                 let text = fresh.iter().map(|n| format!("{}\n{}", n.app, n.text)).collect::<Vec<_>>().join("\n\n");
-                if !text.is_empty() && show_tip(text, tip_cx(&bar_layout(hwnd), CLOCK), false) {
+                if !text.is_empty() && show_tip(text, tip_cx(&bar_layout(hwnd), CLOCK)) {
                     SetTimer(hwnd, 6, 6000, None);
                 }
             }
-        }
-        SNIP if wp == 13 => say(hwnd, clip::color_notice(lp)), SNIP if wp == 14 => shot::auto_copy::show_pending(hwnd),
-        SNIP if wp == 8 => clip::pin::global(lp as usize),
-        SNIP if wp == 9 => say(hwnd, t!("Нет изображения или текста", "No image or text in the clipboard", ar: "لا توجد صورة أو نص في الحافظة", ja: "クリップボードに画像もテキストもありません", pt: "Não há imagem nem texto na área de transferência", zh: "剪贴板中没有可贴出的图片或文字", cs: "Ve schránce není obrázek ani text", es: "No hay imágenes ni texto en el portapapeles", de: "Kein Bild oder Text in der Zwischenablage", fr: "Aucune image ni aucun texte dans le presse-papiers", tr: "Panoda görüntü veya metin yok", tw: "剪貼簿中沒有圖片或文字", ko: "클립보드에 이미지나 텍스트가 없습니다", pl: "W schowku nie ma obrazu ani tekstu").into()),
-        SNIP if wp == 10 => say(hwnd, t!("Вернуть мышь можно в настройках снимков", "Restore mouse input in Screenshots settings", ar: "استعد إدخال الفأرة في إعدادات لقطات الشاشة", ja: "スクリーンショット設定でマウス操作を元に戻せます", pt: "Reative o mouse nas configurações de captura de tela", zh: "可在截图设置中恢复贴图的鼠标操作", cs: "Ovládání myší obnovíte v nastavení snímků obrazovky", es: "Restablece el uso del ratón en los ajustes de capturas de pantalla", de: "Maussteuerung in den Screenshot-Einstellungen wieder aktivieren", fr: "Réactivez la souris dans les paramètres des captures d’écran", tr: "Ekran görüntüsü ayarlarından fare girişini geri yükleyin", tw: "可在螢幕擷取設定中還原滑鼠操作", ko: "스크린샷 설정에서 마우스 입력을 복원하세요", pl: "Przywróć obsługę myszy w ustawieniach Zrzutów ekranu").into()),
-        SNIP if wp == 11 => clip::hint::show(hwnd, lp != 0),
-        SNIP if wp == 1 && opt(Opt::PrtScWindows) != 0 => snip::windows_capture(),
-        SNIP if wp == 12 => unsaved_notice(hwnd, lp != 0),
-        SNIP if wp == 1 && !prtsc_region() => screenshot_notice(hwnd, false),
-        SNIP if wp == 3 => screenshot_notice(hwnd, true), // Alt: the window in front
-        SNIP if wp == 4 => upload_notice(hwnd),
-        SNIP if wp == 15 => uploading_notice(hwnd),
-        SNIP if wp == 2 => clip_notice(hwnd),
-        SNIP if wp == 5 => clip::text_notice(hwnd), // OCR of the selection: copied, or why not
-        SNIP if wp == 7 => rec_notice(hwnd),
-        SNIP if wp == 6 && rec::running() => rec::stop(), // Win+Shift+R again
-        SNIP => {
-            // the screen is copied as it is now: an open menu is in the picture, and the dimmed copy then covers
-            // everything of ours (the desktop corner would take the selection's first click)
-            mac::corner_hide();
-            clip::start(wp == 6, lp as u32);
         }
         VOLKEY => {
             if wp == 2 { toggle_mute() } else { add_volume(if wp == 0 { 4 } else { -4 }) }
@@ -254,7 +232,6 @@ pub(super) unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, l
             release_host(hwnd); touchpad::give_back(); system_theme::restore();
             show_taskbar(OLD_STATE.get());
             forget_taskbar_state();
-            rec::finish(); // a recording's file does not play until it is closed
             announce(); // icons go back to explorer's tray
             PostQuitMessage(0);
         }

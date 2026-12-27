@@ -23,9 +23,9 @@ pub(super) struct Composing {
 pub(super) fn history_h(s: &St) -> i32 {
     if s.run || s.edit.history.is_empty() { 0 } else { HISTORY_H }
 }
-pub(super) fn chip(i: usize, n: usize, scale: f32) -> RECT {
+pub(super) fn chip(i: usize, n: usize, scale: f32, card_w: i32) -> RECT {
     let p = |v: i32| (v as f32 * scale).round() as i32;
-    let w = ((W - 28) / n as i32).min(192);
+    let w = ((card_w - 28) / n as i32).min(192);
     RECT { left: p(14 + i as i32 * w), right: p(14 + (i as i32 + 1) * w - 5), top: p(9), bottom: p(35) }
 }
 impl St {
@@ -217,7 +217,7 @@ pub(super) unsafe fn press(h: HWND, x: i32, y: i32, drag: bool) -> bool {
         if !drag && y < top {
             if s.rename.is_none() {
                 for (i, query) in s.edit.history.iter().enumerate() {
-                    if PtInRect(&chip(i, s.edit.history.len(), s.scale), POINT { x, y }) != 0 {
+                    if PtInRect(&chip(i, s.edit.history.len(), s.scale, s.card.width), POINT { x, y }) != 0 {
                         s.text = query.encode_utf16().collect();
                         s.reset_edit(true);
                         changed = true;
@@ -227,11 +227,11 @@ pub(super) unsafe fn press(h: HWND, x: i32, y: i32, drag: bool) -> bool {
             }
             return true;
         }
-        if !drag && y >= top + p(INPUT_H) {
+        if !drag && y >= top + p(s.card.input_h) {
             return false;
         }
         let widths = positions(dc, s.fonts[F_INPUT], &s.text);
-        let x = x - p(58) + s.edit.offset;
+        let x = x - p(INPUT_LEFT) + s.edit.offset;
         let i = (0..widths.len())
             .filter(|&j| j == s.text.len() || !(0xdc00..0xe000).contains(&s.text[j]))
             .min_by_key(|&j| (x - widths[j]).abs())

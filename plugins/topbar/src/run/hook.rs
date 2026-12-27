@@ -17,11 +17,6 @@ pub(crate) unsafe extern "system" fn kb_hook(n: i32, w: WPARAM, l: LPARAM) -> LR
     if n >= 0 {
         let k = &*(l as *const KBDLLHOOKSTRUCT);
         let down0 = w == WM_KEYDOWN as usize || w == WM_SYSKEYDOWN as usize;
-        // the settings window waits for the new screenshot hotkey
-        if down0 && settings::record_key(k.vkCode) {
-            WIN_ALONE.store(false, Relaxed); // Win+something: letting Win go must not open Start
-            return 1;
-        }
         if k.vkCode == VK_F1 as u32 {
             let modified = [VK_CONTROL, VK_SHIFT, VK_MENU, VK_LWIN, VK_RWIN].iter().any(|&v| GetAsyncKeyState(v as i32) < 0);
             if suppress_help(w == WM_KEYDOWN as usize, modified, HELP_ENABLED.load(Relaxed), BLOCK_F1.load(Relaxed)) {
@@ -38,22 +33,13 @@ pub(crate) unsafe extern "system" fn kb_hook(n: i32, w: WPARAM, l: LPARAM) -> LR
         } else if down0 && [VK_VOLUME_UP, VK_VOLUME_DOWN, VK_VOLUME_MUTE].iter().any(|&vk| k.vkCode == vk as u32) {
             island::keys(0);
         }
-        // without explorer nobody handles the volume keys, and Surface's power + volume-up arrives as an injected Win+PrtSc
-        // (the injected events are skipped below, so these two are taken before that check)
+        // without explorer nobody handles the volume keys (the injected events are skipped below, so they are taken before that check)
         if !EXPLORER_UP.load(Relaxed) {
             // let through, a key nobody took comes back as a shell APPCOMMAND and still changes the volume (`handle_appcommand`)
             if let Some(v) = volume_key(k.vkCode, opt(Opt::NoVolKeys) != 0) {
                 if down0 {
                     crate::popups::request_vol_osd();
                     PostMessageW(BAR.load(Relaxed) as HWND, VOLKEY, v, 0);
-                }
-                return 1;
-            }
-            if k.vkCode == VK_SNAPSHOT as u32 && k.flags & LLKHF_INJECTED != 0 && !crate::snip::external_capture_running() {
-                static PRINT: AtomicBool = AtomicBool::new(false);
-                if lock_pressed(&PRINT, down0) {
-                    let alt = GetAsyncKeyState(VK_MENU as i32) < 0;
-                    PostMessageW(BAR.load(Relaxed) as HWND, SNIP, if alt { 3 } else { 1 }, k.vkCode as LPARAM);
                 }
                 return 1;
             }

@@ -48,7 +48,7 @@ pub(crate) fn show_labels() -> bool {
     (uncombine() || win7()) && !vert()
 }
 
-/// The width the show-desktop strip at the bar's right end takes in logical px (12 like Windows 7's own).
+/// The width the show-desktop strip at the bar's right end takes in logical px (12, slim like Windows' own).
 pub(crate) fn showdesk_w() -> i32 {
     12
 }

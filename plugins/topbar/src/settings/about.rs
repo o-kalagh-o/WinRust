@@ -3,7 +3,7 @@
 use super::*;
 use winrust_common::install;
 
-pub(super) const SECTION: usize = 11;
+pub(super) const SECTION: usize = 10;
 /// Posted to the window when the check for a newer release is over.
 pub(super) const CHECKED: u32 = WM_APP + 87;
 

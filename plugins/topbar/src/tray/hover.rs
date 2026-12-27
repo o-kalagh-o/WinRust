@@ -193,7 +193,7 @@ unsafe fn present(bar: HWND) {
         tip
     } else { tip_text(active.system) };
     if !active.visible {
-        active.visible = crate::popups::show_tip_at(text, center.x, false, Some(active.anchor));
+        active.visible = crate::popups::show_tip_at(text, center.x, Some(active.anchor));
     }
     ACTIVE.set(Some(active));
 }

@@ -106,15 +106,6 @@ pub(crate) fn icon_air() -> i32 {
     sc(spacing_air())
 }
 
-/// PrtSc and the island's Screenshot button share this choice. 1 selects an area, 2 captures the whole screen;
-/// unset defaults to the whole screen, regardless of the selected style.
-pub(crate) fn prtsc_region() -> bool {
-    prtsc_region_of(opt(Opt::PrtScRegion))
-}
-pub(crate) fn prtsc_region_of(set: u32) -> bool {
-    set == 1
-}
-
 pub(crate) fn uncombine() -> bool {
     opt(Opt::NeverCombine) != 0 || side_titles()
 }
@@ -263,14 +254,6 @@ pub(super) fn wide(s: &str) -> Vec<u16> {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn screenshot_region_is_opt_in_and_style_independent() {
-        assert!(!prtsc_region_of(0)); // the documented default is the whole screen for every style
-        assert!(prtsc_region_of(1));
-        assert!(!prtsc_region_of(2));
-        assert!(!prtsc_region_of(u32::MAX));
-    }
 
     #[test]
     fn spacing_normal_keeps_the_old_air_and_the_choices_are_ordered() {

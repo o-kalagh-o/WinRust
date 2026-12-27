@@ -155,6 +155,12 @@ pub(super) unsafe fn display_or_mute(_hwnd: HWND, op: Op) {
         Op::PictureScreen => backdrop::next(),
         Op::LiveScreen | Op::LiveVolume | Op::LiveSpeed | Op::LiveFit | Op::LivePause => live::change(op),
         Op::DeskColor => wall::pick_color(_hwnd),
+        Op::WallpaperAccent => {
+            let saved = winrust_common::style::wallpaper_accent::set_enabled(!winrust_common::style::wallpaper_accent::enabled());
+            if !saved {
+                note(t!("Не удалось сохранить настройку", "Could not save the setting", ar: "تعذر حفظ الإعداد", ja: "設定を保存できませんでした", pt: "Não foi possível salvar a configuração", zh: "无法保存设置", es: "No se pudo guardar el ajuste", de: "Einstellung konnte nicht gespeichert werden", fr: "Impossible d’enregistrer le paramètre", tr: "Ayar kaydedilemedi", tw: "無法儲存設定", ko: "설정을 저장할 수 없습니다", uk: "Не вдалося зберегти налаштування", pl: "Nie udało się zapisać ustawienia").into());
+            }
+        }
         Op::WallpaperLink => wall::link::start(_hwnd),
         Op::FwDomain | Op::FwPrivate | Op::FwPublic | Op::SmartScreen | Op::Pua | Op::EdgeSmartScreen | Op::EdgePua | Op::Cfa | Op::MemoryIntegrity => security::toggle(op),
         Op::HotName => unsafe { open_prompt(_hwnd, Prompt::HotName) },

@@ -3,7 +3,7 @@
 //! It grows by itself only to say that something changed, for a second or two and still click-through:
 //! the volume, the brightness, Caps Lock, Num Lock, Scroll Lock, the sound output, the charger, a new track, a reminder, a timer that ran out.
 //! It opens when the pointer rests on the top edge of the screen over it: the track with its position and
-//! previous / play-pause / next, or the time and date, and four buttons (mute, next sound output, screenshot, timer).
+//! previous / play-pause / next, or the time and date, and three buttons (mute, next sound output, timer).
 //! A click keeps it open (a second click lets it go), a right click closes it. It hides while a fullscreen app runs:
 //! only the answer to a key (the volume, the brightness, a lock key) still shows there, and not even that over a game
 //! that owns the screen.
@@ -43,7 +43,6 @@ use wnd::proc;
 
 const CLASS: &str = "topbar_island";
 const TIMER: usize = 1;
-const SNIP_TIMER: usize = 2; // the screenshot starts once the island is off the screen
 const FRAME_MS: u32 = 16;
 const WATCH_MS: u32 = 100; // at rest: the pointer, the volume and the timer are looked at this often; nothing is drawn
 const POLL_MS: u64 = 1500; // an open island reads the media at least this often, whatever moves (the events below are faster)
@@ -85,7 +84,6 @@ const G_KEYS: &str = "\u{E765}";
 const G_SUN: &str = "\u{E706}";
 const G_MUTE: &str = "\u{E74F}";
 const G_OUTPUT: &str = "\u{E7F5}";
-const G_SHOT: &str = "\u{E722}";
 const G_TIMER: &str = "\u{E916}";
 
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -109,7 +107,6 @@ enum Btn {
     Next,
     Mute,
     Output,
-    Shot,
     Timer,
     Date, // the date under the clock: opens the month
     Deny,
@@ -188,7 +185,6 @@ struct State {
     ac: Option<bool>,
     bright: Option<i32>,
     last_bright: u64,
-    out_until: u64, // a screenshot is being taken: stay hidden until this tick
 }
 
 thread_local! {
@@ -196,7 +192,7 @@ thread_local! {
         hwnd: null_mut(), w: 0.0, h: 0.0, vw: 0.0, vh: 0.0, alpha: 0.0, hover: false, pinned: false, block: false, enter: 0, left: 0, pt: (0, 0), moved: 0,
         hot: None, hot_f: 0.0, hud: None, fg: null_mut(), fg_set: false, had_media: false, track: String::new(), phase: 0.0, shown: false, through: true, dirty: false, last_frame: None, last_draw: 0,
         last_poll: 0, last_watch: 0, last_top: 0, burst: 0, timer_end: 0, vol: None, out: String::new(), ac: None, bright: None,
-        last_bright: 0, out_until: 0,
+        last_bright: 0,
     }) };
 }
 thread_local! {

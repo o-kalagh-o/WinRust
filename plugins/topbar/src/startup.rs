@@ -1,4 +1,4 @@
-//! topbar: process startup, CLI modes (--restore, --shot, --clip, --preview), and main message loop.
+//! topbar: process startup, CLI modes (--restore, --preview), and main message loop.
 //! (split out of main.rs; shares its items through `super::*`).
 
 use super::*;
@@ -51,34 +51,6 @@ pub(super) fn run() {
             barmon::apply();
             restore_taskbar();
             announce(); // a killed bar took its tray icons with it; apps re-register with explorer
-            return;
-        }
-        if let Some(file) = winrust_common::launch::args().skip_while(|a| a != "--edit").nth(1) {
-            std::process::exit(if shot::edit(std::path::Path::new(&file)) { 0 } else { 1 }); // a picture in the editor a screenshot's notice opens
-        }
-        if winrust_common::launch::args().any(|a| a == "--shot") {
-            init_dpi_awareness();
-            barmon::apply();
-            let s = main_bar_scale();
-            SCALE.set(s);
-            SCALE_BITS.store(s.to_bits(), Relaxed);
-            let (mut tok, mut inp): (usize, GdiplusStartupInput) = (0, zeroed());
-            inp.GdiplusVersion = 1;
-            GdiplusStartup(&mut tok, &inp, null_mut());
-            screenshot();
-            return;
-        }
-        // `topbar --clip [video]`: the clipper of Win+Shift+S without a bar, until it and a recording it started are done
-        if winrust_common::launch::args().any(|a| a == "--clip") {
-            SetProcessDPIAware();
-            winrust_common::style::load_private_fonts();
-            let (mut tok, mut inp): (usize, GdiplusStartupInput) = (0, zeroed());
-            inp.GdiplusVersion = 1;
-            GdiplusStartup(&mut tok, &inp, null_mut());
-            clip::run(winrust_common::launch::args().any(|a| a == "video"));
-            while rec::running() {
-                thread::sleep(std::time::Duration::from_millis(50));
-            }
             return;
         }
         // `topbar --preview quick|wifi|start|menu|lang|month|settings`: one flyout (or the settings window) on its own (no bar, no hooks),
@@ -179,6 +151,7 @@ pub(super) fn run() {
         gin.GdiplusVersion = 1;
         GdiplusStartup(&mut gtok, &gin, null_mut()); // anti-aliased shapes; fill() falls back to GDI if this failed
         winrust_common::style::load_private_fonts(); // Inter for the macOS style, when it ships next to the exe
+        winrust_common::style::wallpaper_accent::ensure_watcher(); // accent from wallpaper, when that toggle is on
         SH_MSG.set(RegisterWindowMessageW(wide("SHELLHOOK").as_ptr()));
         barmon::apply(); // the monitor chosen for the main bar (default: the primary one)
         let s = main_bar_scale();
@@ -256,14 +229,6 @@ pub(super) fn run() {
             windows_sys::Win32::UI::Accessibility::SetWinEventHook(a, b, null_mut(), Some(win_event), 0, 0, 2);
         }
         i18n::shortcuts::reload();
-        let legacy_shot = opt(Opt::ShotKey);
-        if legacy_shot != 0 {
-            if i18n::shortcuts::get(i18n::shortcuts::Action::BarScreenshot) == i18n::shortcuts::Action::BarScreenshot.default() {
-                let _ = i18n::shortcuts::set(i18n::shortcuts::Action::BarScreenshot, shotcfg::to_shortcut(legacy_shot));
-            }
-            set_opt(Opt::ShotKey, 0);
-        }
-        snip::watch_external_capture();
         thread::spawn(|| {
             // every key waits for this thread: a game using all cores must not delay it (#308)
             windows_sys::Win32::System::Threading::SetThreadPriority(windows_sys::Win32::System::Threading::GetCurrentThread(), 15); // THREAD_PRIORITY_TIME_CRITICAL

@@ -1,4 +1,4 @@
-//! Single-line editing shared by settings search, look names, import codes and screenshot prefixes.
+//! Single-line editing shared by settings search, look names and import codes.
 use super::*;
 use std::{collections::VecDeque, ops::Range};
 
@@ -208,7 +208,7 @@ mod tests {
         line.paste(" 外\t观\n名 ", Some(FieldMode::Rename(0)), 60);
         assert_eq!(line.text, " 外 观 名 ");
         line.undo();
-        line.paste("雨\t100%\n", Some(FieldMode::ShotPrefix), 60);
+        line.paste("雨\t100%\n", Some(FieldMode::Rename(0)), 60);
         assert_eq!(line.text, "雨 100% ");
         line.undo();
         line.paste(" A\tB\r\nC ", Some(FieldMode::Import), 1024);

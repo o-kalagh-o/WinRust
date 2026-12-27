@@ -154,6 +154,7 @@ fn main() {
         }
     } else { None };
     audio::init();
+    winrust_common::style::wallpaper_accent::ensure_watcher(); // while Settings is open; the bar hosts it otherwise
     unsafe {
         let (mut token, mut input): (usize, windows_sys::Win32::Graphics::GdiPlus::GdiplusStartupInput) = (0, std::mem::zeroed());
         input.GdiplusVersion = 1;

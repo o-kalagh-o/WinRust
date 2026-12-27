@@ -1,9 +1,12 @@
-//! Tooltip, volume OSD, and screenshot notice window procedure.
+//! Tooltip and volume OSD window procedure.
 
 use super::*;
-use super::notice::{notice_btn_at, tip_xy};
-use super::notice_draw::paint_notice_bar;
 use super::vol_osd::paint_vol_osd;
+
+/// The tip repaints: its fade line and hover states move with time (timer 6's tick).
+pub(crate) fn repaint_tip() {
+    unsafe { InvalidateRect(TIPWND.get(), null(), 0) }; // no erase: the paint covers every pixel itself
+}
 
 pub(crate) unsafe extern "system" fn tip_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
     if TIP_OSD.get().is_some() {
@@ -11,31 +14,6 @@ pub(crate) unsafe extern "system" fn tip_proc(hwnd: HWND, msg: u32, wp: WPARAM, 
             WM_NCHITTEST => return HTTRANSPARENT as LRESULT,
             WM_MOUSEACTIVATE => return MA_NOACTIVATE as LRESULT,
             WM_ERASEBKGND => return 1,
-            _ => {}
-        }
-    }
-    if shot::notice_on() {
-        // the notice of a screenshot: a click on its text opens the picture for editing, a button acts
-        match msg {
-            WM_MOUSEACTIVATE => return MA_NOACTIVATE as isize,
-            WM_SETCURSOR => {
-                // WM_SETCURSOR's lParam is a hit-test code, not a point: ask the cursor where it is
-                let mut p: POINT = zeroed();
-                GetCursorPos(&mut p);
-                ScreenToClient(hwnd, &mut p);
-                let can_click_body = !matches!(shot::notice_auto(), Some((_, false)));
-                SetCursor(LoadCursorW(null_mut(), if notice_btn_at(p.x, p.y).is_some() || !can_click_body { IDC_ARROW } else { IDC_HAND }));
-                return 1;
-            }
-            WM_LBUTTONUP => {
-                let bar = BAR.load(Relaxed) as HWND;
-                let (x, y) = tip_xy(lp);
-                match notice_btn_at(x, y) {
-                    Some(b) => shot::notice_btn(bar, b),
-                    None => shot::notice_click(bar),
-                }
-                return 0;
-            }
             _ => {}
         }
     }
@@ -70,17 +48,13 @@ pub(crate) unsafe extern "system" fn tip_proc(hwnd: HWND, msg: u32, wp: WPARAM, 
         }
         let old = SelectObject(dc, bmp);
         liquid::base(hwnd, bits, r.right, r.bottom, sc(9), liquid::Mat::Label, false);
-        if shot::notice_on() {
-            paint_notice_bar(dc, r);
-        } else {
-            let f = tip_font();
-            let of = SelectObject(dc, f);
-            SetBkMode(dc, TRANSPARENT as i32);
-            let tr = RECT { left: sc(8), top: sc(5), right: r.right - sc(8), bottom: r.bottom - sc(5) };
-            TIP.with_borrow(|s| winrust_common::dwrite::draw_text(dc, s, tr, pal().text, DT_CENTER | DT_NOPREFIX | DT_WORDBREAK));
-            SelectObject(dc, of);
-            DeleteObject(f);
-        }
+        let f = tip_font();
+        let of = SelectObject(dc, f);
+        SetBkMode(dc, TRANSPARENT as i32);
+        let tr = RECT { left: sc(8), top: sc(5), right: r.right - sc(8), bottom: r.bottom - sc(5) };
+        TIP.with_borrow(|s| winrust_common::dwrite::draw_text(dc, s, tr, pal().text, DT_CENTER | DT_NOPREFIX | DT_WORDBREAK));
+        SelectObject(dc, of);
+        DeleteObject(f);
         liquid::present(hwnd, dc, bits, r.right, r.bottom);
         SelectObject(dc, old);
         DeleteObject(bmp);
@@ -93,19 +67,15 @@ pub(crate) unsafe extern "system" fn tip_proc(hwnd: HWND, msg: u32, wp: WPARAM, 
     let (bmp, _) = mac::dib(wdc, r.right, r.bottom);
     let mdc = CreateCompatibleDC(wdc);
     let old = SelectObject(mdc, bmp);
-    if shot::notice_on() {
-        paint_notice_bar(mdc, r);
-    } else {
-        fill(mdc, r, pal().line, sc(8));
-        fill(mdc, RECT { left: 1, top: 1, right: r.right - 1, bottom: r.bottom - 1 }, pal().bg, sc(8));
-        let f = tip_font();
-        let of = SelectObject(mdc, f);
-        SetBkMode(mdc, TRANSPARENT as i32);
-        let tr = RECT { left: sc(8), top: sc(5), right: r.right - sc(8), bottom: r.bottom - sc(5) };
-        TIP.with_borrow(|s| winrust_common::dwrite::draw_text(mdc, s, tr, pal().text, DT_LEFT | DT_NOPREFIX | DT_WORDBREAK));
-        SelectObject(mdc, of);
-        DeleteObject(f);
-    }
+    fill(mdc, r, pal().line, sc(8));
+    fill(mdc, RECT { left: 1, top: 1, right: r.right - 1, bottom: r.bottom - 1 }, pal().bg, sc(8));
+    let f = tip_font();
+    let of = SelectObject(mdc, f);
+    SetBkMode(mdc, TRANSPARENT as i32);
+    let tr = RECT { left: sc(8), top: sc(5), right: r.right - sc(8), bottom: r.bottom - sc(5) };
+    TIP.with_borrow(|s| winrust_common::dwrite::draw_text(mdc, s, tr, pal().text, DT_LEFT | DT_NOPREFIX | DT_WORDBREAK));
+    SelectObject(mdc, of);
+    DeleteObject(f);
     BitBlt(wdc, 0, 0, r.right, r.bottom, mdc, 0, 0, SRCCOPY);
     SelectObject(mdc, old);
     DeleteObject(bmp);

@@ -58,15 +58,17 @@ use windows_sys::Win32::{
     UI::{
         Input::KeyboardAndMouse::*,
         Shell::{
-            FO_DELETE, FOF_ALLOWUNDO, FOF_NOERRORUI, FOF_SILENT, SHFILEINFOW, SHFILEOPSTRUCTW, SHFileOperationW, SHGFI_ICON, SHGFI_LARGEICON, SHGFI_USEFILEATTRIBUTES, SHGetFileInfoW,
+            FO_DELETE, FOF_ALLOWUNDO, FOF_NOERRORUI, FOF_SILENT, SHFILEINFOW, SHFILEOPSTRUCTW, SHFileOperationW, SHGFI_ICON, SHGFI_LARGEICON, SHGFI_SYSICONINDEX, SHGFI_USEFILEATTRIBUTES, SHIL_EXTRALARGE, SHGetFileInfoW, SHGetImageList,
             ShellExecuteW,
         },
+        Controls::{ILD_TRANSPARENT, ImageList_GetIcon},
         WindowsAndMessaging::*,
     },
 };
 
 use winrust_common::content;
 use winrust_common::style::{pal, style, ui_face};
+mod card;
 mod format;
 mod hotkeys;
 mod ime;
@@ -81,6 +83,7 @@ mod render;
 mod render_purge;
 mod state;
 mod wndproc;
+use card::Card;
 use format::*;
 use hotkeys::*;
 use ime::*;

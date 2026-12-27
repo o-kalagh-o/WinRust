@@ -202,12 +202,8 @@ fn clamp_to_work_keeps_panel_on_cursor_monitor() {
 }
 
 #[test]
-fn empty_hint_follows_snip_shortcut() {
-    use winrust_common::shortcuts::{Action, MOD_ALT, MOD_SHIFT, NONE, Shortcut};
-    assert!(empty_hint(Action::BarSnip.default()).contains("Win+Shift+S"));
-    assert!(empty_hint(Shortcut::new(MOD_ALT | MOD_SHIFT, b'A' as u32)).contains("Alt+Shift+A"));
-    let off = empty_hint(NONE);
-    assert!(!off.contains("Win+Shift+S") && !off.contains("none"), "{off}");
+fn empty_hint_names_windows_capture() {
+    assert!(empty_hint().contains("Win+Shift+S"));
 }
 
 /// The cut-early preview must be the one the full collapse gave: first four non-blank lines, single spaces, 240 chars.

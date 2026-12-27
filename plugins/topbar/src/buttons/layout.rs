@@ -26,7 +26,7 @@ pub(crate) fn layout_with_inset(w: i32, inset: i32) -> Layout {
     }
     let gap = bar_gap();
     // Keep Show Desktop at the screen edge. Only the clock and the groups to its left move.
-    let (pad, sliver) = if win7() && !vert() { (sc(6), sc(showdesk_w())) } else { (sc(6), 0) };
+    let (pad, sliver) = if crate::showdesk::showdesk_on() { (sc(6), sc(showdesk_w())) } else { (sc(6), 0) };
     let showdesk_x = w - pad - sliver;
     let end = showdesk_x - inset;
     let clock = (end - clock_w(), end);
@@ -153,8 +153,9 @@ pub(crate) unsafe fn hit(hwnd: HWND, x: i32, y: i32) -> i32 {
     };
     let first = || slot_key(0, lead_keys(), opt(Opt::StartFirst) != 0, sl);
     if x >= l.clock.1 {
-        // The transparent parts of the player must not trigger Show Desktop.
-        return if mac_dock() || x < l.showdesk_x { NONE } else { SHOWDESK };
+        // The transparent parts of the player must not trigger Show Desktop, and neither may the
+        // bar's right padding while the strip is switched off.
+        return if !crate::showdesk::showdesk_on() || x < l.showdesk_x { NONE } else { SHOWDESK };
     }
     if x >= l.clock.0 && l.clock.1 > l.clock.0 {
         return CLOCK;

@@ -134,6 +134,7 @@ pub(crate) enum Op {
     LiveFit,
     LivePause,
     DeskColor, // a solid color as the desktop background
+    WallpaperAccent, // the accent colour follows the desktop wallpaper (Your colors)
     WallpaperLink, // the picture behind the link on the clipboard
     FwDomain, FwPrivate, FwPublic, SmartScreen, Pua,
     EdgeSmartScreen, EdgePua, Cfa, MemoryIntegrity,

@@ -19,6 +19,8 @@ mod palette;
 mod screens;
 mod storage;
 mod themes;
+pub mod titlebar;
+pub mod wallpaper_accent;
 mod windows_looks;
 mod classic;
 pub use classic::finish;
@@ -174,6 +176,7 @@ fn store(s: Style) {
 
 /// Re-read every cached value on the next call (invoked when another program broadcasts a look change).
 pub fn reload() {
+    wallpaper_accent::ensure_watcher(); // the bar reloads on every broadcast: it hosts the watcher
     atmos::reload();
     invalidate_bar();
     invalidate_glass();
@@ -224,6 +227,9 @@ pub fn set_style(s: Style) {
 
 /// Notify windows after the effective look changes.
 pub fn broadcast() {
+    reload(); // pal() must be fresh below, whichever file the caller just wrote
+    wallpaper_accent::ensure_watcher();
+    titlebar::sync(); // the Windows titlebar accent follows pal().accent, once opted in
     crate::terminal::sync();
     unsafe { PostMessageW(HWND_BROADCAST, msg(), 0, 0) };
 }

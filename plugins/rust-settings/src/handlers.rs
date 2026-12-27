@@ -179,7 +179,10 @@ pub(super) unsafe fn on_lbuttondown(hwnd: HWND, lp: LPARAM) -> LRESULT {
             }
             Some(Act::Home) => go_home(hwnd),
             Some(Act::Flip(k, n, v)) => {
-                if sys::set_hkcu_dword(k, n, v) {
+                if k == r"Software\Microsoft\Windows\DWM" && n == "ColorPrevalence" {
+                    // titlebar accent: back the Windows values up once and paint in the palette accent
+                    winrust_common::style::titlebar::set_enabled(v != 0);
+                } else if sys::set_hkcu_dword(k, n, v) {
                     if k == PERSONALIZE {
                         sys::announce_theme();
                     } else if k == ext::INET {

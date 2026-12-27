@@ -134,9 +134,6 @@ pub(super) unsafe fn show_osd_pill(tw: HWND, kind: OsdKind) {
 
 /// Positions and shows a `w`x`h` bottom-center OSD pill on `TIPWND`.
 pub(super) unsafe fn show_osd_pill_sized(tw: HWND, kind: OsdKind, w: i32, h: i32) {
-    shot::forget_notice();
-    thumb_drop();
-    TIP_BTNS.set(Vec::new());
     liquid::forget(tw);
     TIP_OSD.set(Some(kind));
     set_tip_transparent(tw, true);
