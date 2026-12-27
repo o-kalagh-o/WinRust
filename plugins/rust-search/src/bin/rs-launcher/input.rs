@@ -20,8 +20,8 @@ pub(crate) fn move_sel(delta: isize) {
 
 pub(crate) fn row_at(y: i32) -> Option<usize> {
     st(|s| {
-        let rel = y as f32 - (history_h(s)+INPUT_H + PAD) as f32 * s.scale;
-        let row = (rel / (ROW_H as f32 * s.scale)).floor();
+        let rel = y as f32 - (history_h(s)+layout::input_h() + layout::pad()) as f32 * s.scale;
+        let row = (rel / (layout::row_h() as f32 * s.scale)).floor();
         (s.purge.is_none() && rel >= 0.0 && (row as usize) < MAX_ROWS && s.top + (row as usize) < s.results.len()).then(|| s.top + row as usize)
     })
 }

@@ -72,6 +72,7 @@ mod hotkeys;
 mod ime;
 mod input;
 mod launch;
+mod layout;
 mod lifecycle;
 mod menu;
 mod menu_anim;

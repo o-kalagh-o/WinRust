@@ -104,7 +104,7 @@ pub(crate) fn purge_view(s: &St) -> Option<PView> {
 pub(crate) unsafe fn draw_purge(dc: HDC, w: i32, v: &View, pv: &PView) {
     let s = v.scale;
     let p = |x: i32| (x as f32 * s).round() as i32;
-    let top = p(if v.history.is_empty(){0}else{editor::HISTORY_H})+p(INPUT_H + PAD);
+    let top = p(if v.history.is_empty(){0}else{editor::HISTORY_H})+p(layout::input_h() + layout::pad());
     let mut g: *mut GpGraphics = null_mut();
     GdipCreateFromHDC(dc, &mut g);
     GdipSetSmoothingMode(g, SmoothingModeAntiAlias);
