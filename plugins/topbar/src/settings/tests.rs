@@ -227,7 +227,7 @@ fn classic_flyout_and_calendar_options_have_stable_filenames_and_settings_rows()
     assert_eq!(crate::OPTS[Opt::CalNoNotifs as usize].1, "topbar-cal-no-notifs.txt");
     let tray_page = unsafe { rows(3) };
     assert!(tray_page.iter().any(|r| r.label == "Отдельные всплывающие панели звука и сети (Windows 10)" && matches!(r.kind, Kind::Toggle(_))));
-    let clock_page = unsafe { rows(10) };
+    let clock_page = unsafe { rows(9) };
     for label in [
         "Крупные часы с секундами в календаре",
         "Скрыть напоминания в календаре",
