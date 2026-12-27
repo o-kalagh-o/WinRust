@@ -162,7 +162,7 @@ pub(crate) unsafe fn draw_link_arrows_for(list: HWND, dc: HDC, cr: RECT, clip: R
     for &i in items {
         let link = ST.with(|c| c.try_borrow().ok().and_then(|st| {
             let r = st.rows.get(i)?;
-            (!r.hdr && !(this_pc(&st.dir) && !searching()) && crate::desk_arrow::is_shortcut_name(&r.name)).then_some(())
+            ((searching() || !this_pc(&st.dir)) && !r.hdr && crate::desk_arrow::is_shortcut_name(&r.name)).then_some(())
         }).is_some());
         if !link { continue; }
         if details {
