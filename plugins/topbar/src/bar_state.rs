@@ -249,8 +249,8 @@ pub(crate) const OPTS: [(Opt, &str); 117] = [
     (Opt::NoWinNum, "topbar-no-win-num.txt"), // 1: Win+1..9 go to other programs, e.g. komorebi (#3322)
     (Opt::IslandOpacity, "topbar-island-opacity.txt"), // 0: follow taskbar; 1..=101: explicit 0..=100%
     (Opt::IslandNoOpen, "topbar-island-no-open.txt"), // 1: a click on the track in the island does not open its player
-    (Opt::ShowDesk, "topbar-show-desktop.txt"), // 1: the show-desktop strip right of the clock in any horizontal style (Win7 has it always)
     (Opt::CalJump, "topbar-cal-jump.txt"), (Opt::WheelBright, "topbar-wheel-brightness.txt"), // 1: calendar months jump; 1: wheel on left/top half adjusts brightness (#3271)
+    (Opt::ShowDesk, "topbar-show-desktop.txt"), // 1: the show-desktop strip right of the clock in any horizontal style (Win7 has it always)
 ];
 thread_local! {
     pub(crate) static HOST: Cell<HWND> = const { Cell::new(null_mut()) };
