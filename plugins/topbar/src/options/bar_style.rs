@@ -48,6 +48,11 @@ pub(crate) fn show_labels() -> bool {
     (uncombine() || win7()) && !vert()
 }
 
+/// Whether the show-desktop strip stands right of the clock: always in Win7, elsewhere by the Settings switch.
+pub(crate) fn showdesk_on() -> bool {
+    (win7() || crate::opt(crate::Opt::ShowDesk) != 0) && !vert()
+}
+
 /// The width the show-desktop strip at the bar's right end takes in logical px (12 like Windows 7's own).
 pub(crate) fn showdesk_w() -> i32 {
     12

@@ -5,16 +5,6 @@ use super::*;
 mod names;
 pub(super) use names::save_prefix;
 
-pub(super) fn snip_toggle_label(snip: i18n::shortcuts::Shortcut, shot: i18n::shortcuts::Shortcut) -> String {
-    match (snip.is_none(), shot.is_none()) {
-        (true, true) => t!("Перехватывать снимки экрана", "Intercept screenshots", ar: "اعتراض لقطات الشاشة", ja: "スクリーンショットを横取り", pt: "Interceptar capturas de tela", zh: "接管截图", es: "Interceptar capturas de pantalla", tw: "接管截圖", uk: "Перехоплювати знімки екрана", fr: "Intercepter les captures d’écran", de: "Screenshots abfangen", tr: "Ekran görüntülerini yakala", pl: "Przechwytuj zrzuty ekranu").into(),
-        (true, false) => tf!("Перехватывать {}", "Intercept {}", ar: "اعتراض {}", ja: "{} を横取り", pt: "Interceptar {}", zh: "接管 {}", es: "Interceptar {}", tw: "接管 {}", uk: "Перехоплювати {}", fr: "Intercepter {}", de: "{} abfangen", tr: "{} yakala", pl: "Przechwytuj {}", shot.format()),
-        (false, true) => tf!("Перехватывать {}", "Intercept {}", ar: "اعتراض {}", ja: "{} を横取り", pt: "Interceptar {}", zh: "接管 {}", es: "Interceptar {}", tw: "接管 {}", uk: "Перехоплювати {}", fr: "Intercepter {}", de: "{} abfangen", tr: "{} yakala", pl: "Przechwytuj {}", snip.format()),
-        (false, false) => tf!("Перехватывать {} / {}", "Intercept {} / {}", ar: "اعتراض {} / {}", ja: "{} / {} を横取り", pt: "Interceptar {} / {}", zh: "接管 {} / {}", es: "Interceptar {} / {}", tw: "接管 {} / {}", uk: "Перехоплювати {} / {}", fr: "Intercepter {} / {}", de: "{} / {} abfangen", tr: "{} / {} yakala", pl: "Przechwytuj {} / {}", snip.format(), shot.format()),
-    }
-}
-
-
 /// The settings window while it waits for a new screenshot hotkey (0: it does not).
 static RECORD_SLOT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
 static RECORD: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
@@ -155,7 +145,6 @@ pub(super) unsafe fn shot_rows() -> Vec<Row> {
     let on = |o: Opt| crate::opt(o) == 0;
     let mut v = vec![
         head(t!("Горячая клавиша", "Hotkey", ar: "مفتاح الاختصار", ja: "ホットキー", pt: "Atalho", zh: "快捷键", es: "Atajo", tw: "快速鍵", uk: "Гаряча клавіша", fr: "Raccourci", de: "Tastenkürzel", tr: "Kısayol", pl: "Skrót klawiszowy")),
-        toggle(snip_toggle_label(i18n::shortcuts::get(i18n::shortcuts::Action::BarSnip), i18n::shortcuts::get(i18n::shortcuts::Action::BarScreenshot)), on(Opt::NoSnip), || flip(Opt::NoSnip)),
         key_row(0), key_row(1), key_row(2), key_row(3), key_row(4),
         Row::new(t!("Backspace очищает, Esc отменяет.", "Backspace clears, Esc cancels. Alt+PrtSc captures the active window.", ar: "Backspace يمسح، Esc يلغي. Alt+PrtSc يلتقط النافذة النشطة.", ja: "Backspace でクリア、Esc でキャンセル。Alt+PrtSc でアクティブなウィンドウを撮影。", pt: "Backspace limpa e Esc cancela. Alt+PrtSc captura a janela ativa.", zh: "点击录键，支持 F1、F3。退格或 Delete 清空，Esc 取消。Alt+PrtSc 截当前窗口。", cs: "Backspace vymaže, Esc zruší. Alt+PrtSc zachytí aktivní okno.", es: "Retroceso borra, Esc cancela. Alt+PrtSc captura la ventana activa.", de: "Rücktaste löscht, Esc bricht ab. Alt+Druck erfasst das aktive Fenster.", fr: "Retour arrière efface, Échap annule. Alt+PrtSc capture la fenêtre active.", tr: "Backspace temizler, Esc iptal eder. Alt+PrtSc etkin pencereyi yakalar.", tw: "按 Backspace 清除，Esc 取消。Alt+PrtSc 擷取使用中的視窗。", ko: "Backspace로 지우고 Esc로 취소합니다. Alt+PrtSc로 활성 창을 캡처합니다.", pl: "Backspace czyści, Esc anuluje. Alt+PrtSc przechwytuje aktywne okno."), Kind::Note, |_| {}),
         Row::new(t!("Закрепить из буфера", "Pin clipboard now", ar: "تثبيت الحافظة الآن", ja: "クリップボードの内容を今すぐピン留め", pt: "Fixar conteúdo da área de transferência agora", zh: "立即贴出剪贴板图片或文字", cs: "Připnout obsah schránky hned", es: "Fijar ahora el contenido del portapapeles", de: "Inhalt der Zwischenablage jetzt anheften", fr: "Épingler le contenu du presse-papiers", tr: "Pano içeriğini şimdi sabitle", tw: "立即釘選剪貼簿內容", ko: "클립보드 내용 바로 고정", pl: "Przypnij schowek teraz"), Kind::Action, |_| clip::pin::global(6)),

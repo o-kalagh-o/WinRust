@@ -38,7 +38,6 @@ pub(crate) fn c_menu_hot() -> Rgb {
 }
 
 // logical pixels; multiplied by the screen scale when used
-pub(crate) const FOOT_H: i32 = 34;
 pub(crate) const MAX_ROWS: usize = 7;
 pub(crate) const RADIUS: i32 = 14;
 
@@ -185,7 +184,7 @@ pub(crate) fn run_labels(line: &str, src: Option<run::Src>) -> (String, String) 
 pub(crate) fn target_height(s: &St) -> f32 {
     let p = |v: i32| v as f32 * s.scale;
     let rows = s.results.len().clamp(1, MAX_ROWS) as i32;
-    let base = p(history_h(s)) + if s.text.is_empty() && s.results.is_empty() { p(layout::input_h()) } else { p(layout::input_h() + layout::pad() + rows * layout::row_h() + if s.results.is_empty() { layout::pad() } else { FOOT_H }) };
+    let base = p(history_h(s)) + if s.text.is_empty() && s.results.is_empty() { p(layout::input_h()) } else { p(layout::input_h() + layout::pad() + rows * layout::row_h() + if s.results.is_empty() { layout::pad() } else { layout::foot_h() }) };
     if s.purge.is_some() {
         p(history_h(s)+layout::input_h() + layout::pad() + PANEL_H)
     } else if let Some(m) = &s.menu {

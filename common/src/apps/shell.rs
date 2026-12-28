@@ -142,6 +142,28 @@ fn shortcut_file(lnk: &str) -> Option<String> {
     (!file.is_empty()).then_some(file)
 }
 
+/// Where the picture of a shortcut is stored, as (file, icon index): its own icon, else the first one of its target. Loading
+/// that picture instead of the shortcut file gives the icon without the shortcut arrow Windows lays over `.lnk` files.
+pub fn shortcut_icon(lnk: &str) -> Option<(String, i32)> {
+    let _com = Apartment::new();
+    let path: Vec<u16> = lnk.encode_utf16().chain([0]).collect();
+    let (mut b, mut index) = ([0u16; 520], 0i32);
+    unsafe {
+        let link: IShellLinkW = CoCreateInstance(&ShellLink, None, CLSCTX_INPROC_SERVER).ok()?;
+        link.cast::<IPersistFile>().ok()?.Load(PCWSTR(path.as_ptr()), STGM_READ).ok()?;
+        link.GetIconLocation(&mut b, &mut index).ok()?;
+    }
+    let file = String::from_utf16_lossy(&b[..b.iter().position(|&c| c == 0)?]);
+    if file.is_empty() {
+        return shortcut_file(lnk).map(|f| (f, 0));
+    }
+    let src: Vec<u16> = file.encode_utf16().chain([0]).collect();
+    let mut out = [0u16; 520];
+    let n = unsafe { windows_sys::Win32::System::Environment::ExpandEnvironmentStringsW(src.as_ptr(), out.as_mut_ptr(), out.len() as u32) } as usize;
+    let file = if n > 1 && n <= out.len() { String::from_utf16_lossy(&out[..n - 1]) } else { file };
+    Some((file, index))
+}
+
 /// The Start Menu shortcuts [`load`] left out, lower case: the file search still finds them.
 static GONE: Mutex<Vec<String>> = Mutex::new(Vec::new());
 

@@ -144,6 +144,37 @@ pub fn refresh() {
     }
 }
 
+type Stamp = Option<(std::time::SystemTime, u64)>;
+
+fn stamp(p: &Path) -> Stamp {
+    std::fs::metadata(p).ok().and_then(|m| Some((m.modified().ok()?, m.len())))
+}
+
+/// What identifies the picture on screen: its path, and the time and size of that file and of Windows' own copy of it
+/// (`TranscodedWallpaper`), which a program that rewrites the same file in place changes too.
+fn signature() -> (String, Stamp, Stamp) {
+    let p = path().unwrap_or_default();
+    let copy = std::env::var_os("APPDATA").map(|d| Path::new(&d).join(r"Microsoft\Windows\Themes\TranscodedWallpaper"));
+    (p.clone(), stamp(Path::new(&p)), copy.and_then(|c| stamp(&c)))
+}
+
+/// The wallpaper changed since the last call while the switch is on: the accent follows it. Cheap enough for a timer
+/// every few seconds (a registry read while the switch is off, a few file stats while it is on).
+pub fn poll() -> bool {
+    static LAST: std::sync::Mutex<Option<(String, Stamp, Stamp)>> = std::sync::Mutex::new(None);
+    if !enabled() {
+        return false;
+    }
+    let now = signature();
+    let mut last = LAST.lock().unwrap_or_else(|e| e.into_inner());
+    if last.as_ref() == Some(&now) {
+        return false;
+    }
+    *last = Some(now);
+    drop(last);
+    apply()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

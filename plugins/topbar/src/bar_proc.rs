@@ -25,6 +25,7 @@ pub(super) unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, l
         clear_clock_date(); // regional formats can change during the day
         clear_clock_prefs();
         touchpad::setting_changed(hwnd, lp); // the touchpad swipes changed in Settings
+        wallaccent::on_setting(hwnd, wp);
         if wp == SPI_SETNONCLIENTMETRICS as usize && BAR.load(Relaxed) == hwnd as isize { // one style notice: open plugins rebuild their fonts too
             i18n::style::broadcast();
         }

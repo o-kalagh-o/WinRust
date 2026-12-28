@@ -187,6 +187,9 @@ pub(crate) unsafe fn ensure_icons(h: HWND) {
             } else if run {
                 fi.hIcon = run::alias_row(&path).map_or(0, |row| shell_item_icon(&row)) as _;
             }
+            if fi.hIcon.is_null() && path.to_ascii_lowercase().ends_with(".lnk") {
+                fi.hIcon = clean_link_icon(&path) as _; // the picture itself: SHGetFileInfoW lays the shortcut arrow over a .lnk
+            }
             if fi.hIcon.is_null() {
                 let path = wide(&path);
                 SHGetFileInfoW(path.as_ptr(), 0, &mut fi, size_of::<SHFILEINFOW>() as u32, SHGFI_ICON | SHGFI_LARGEICON);
@@ -199,6 +202,14 @@ pub(crate) unsafe fn ensure_icons(h: HWND) {
             PostMessageW(hw as HWND, WM_ICONS, 0, 0); // each icon shows as soon as it is ready
         }
     });
+}
+
+/// The icon a shortcut shows, without the shortcut arrow; 0 when it cannot be told (the caller then asks the shell).
+unsafe fn clean_link_icon(lnk: &str) -> isize {
+    let Some((file, index)) = winrust_common::apps::shortcut_icon(lnk) else { return 0 };
+    let mut icon = null_mut();
+    unsafe { windows_sys::Win32::UI::Shell::SHDefExtractIconW(wide(&file).as_ptr(), index, 0, &mut icon, null_mut(), 48) };
+    icon as isize
 }
 
 /// The icon of a shell item that is no file ("shell:AppsFolder\<app id>"): the path form of SHGetFileInfoW does not

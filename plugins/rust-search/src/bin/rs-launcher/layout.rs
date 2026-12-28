@@ -37,15 +37,20 @@ pub(crate) fn compact() -> bool {
 }
 
 pub(crate) fn input_h() -> i32 {
-    if compact() { 48 } else { 64 }
+    if compact() { 44 } else { 54 }
 }
 
 pub(crate) fn row_h() -> i32 {
-    if compact() { 42 } else { 52 }
+    if compact() { 40 } else { 46 }
 }
 
 pub(crate) fn pad() -> i32 {
     if compact() { 4 } else { 8 }
+}
+
+/// The strip under the results that carries the key hints (a thin margin in the minimalist mode, which shows none).
+pub(crate) fn foot_h() -> i32 {
+    if compact() { 8 } else { 28 }
 }
 
 /// Top edge of the card inside a work area of height `work_h`.

@@ -51,6 +51,7 @@ pub(super) fn opt_vals() -> &'static [std::sync::atomic::AtomicU32; OPTS.len()] 
 }
 
 pub(crate) fn opt(o: Opt) -> u32 {
+    if matches!(o, Opt::NoSnip) { return 1; } // WinRust never intercepts PrtSc or Win+Shift+S: Windows handles them natively
     opt_vals()[o as usize].load(Relaxed)
 }
 
