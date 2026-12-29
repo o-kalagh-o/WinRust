@@ -1,4 +1,41 @@
-//! Oxid / Liquid Glass settings, Start menu links, and dock app configuration.
+//! Native DWM glass and Oxid / Liquid Glass settings.
+pub mod frost;
+use windows_sys::Win32::Foundation::HWND;
+
+#[repr(C)]
+struct Accent { state: u32, flags: u32, color: u32, anim: u32 }
+#[repr(C)]
+struct Data { attr: u32, data: *mut Accent, size: usize }
+type Swca = unsafe extern "system" fn(HWND, *mut Data) -> i32;
+
+const ACCENT_DISABLED: u32 = 0;
+const ACCENT_ENABLE_BLURBEHIND: u32 = 3;
+const ACCENT_ENABLE_ACRYLICBLURBEHIND: u32 = 4;
+
+unsafe fn policy(hwnd: HWND, state: u32, color: u32) -> bool {
+    use windows_sys::Win32::System::LibraryLoader::{GetModuleHandleW, GetProcAddress};
+    const WCA_ACCENT_POLICY: u32 = 19;
+    static SWCA: std::sync::OnceLock<Option<Swca>> = std::sync::OnceLock::new();
+    let Some(f) = SWCA.get_or_init(|| unsafe {
+        let user = GetModuleHandleW(windows_sys::w!("user32.dll"));
+        if user.is_null() { return None; }
+        let addr = GetProcAddress(user, c"SetWindowCompositionAttribute".as_ptr().cast())?;
+        Some(std::mem::transmute::<unsafe extern "system" fn() -> isize, Swca>(addr))
+    }) else { return false };
+    let mut a = Accent { state, flags: if state == ACCENT_ENABLE_ACRYLICBLURBEHIND { 2 } else { 0 }, color, anim: 0 };
+    let mut d = Data { attr: WCA_ACCENT_POLICY, data: &mut a, size: size_of::<Accent>() };
+    unsafe { f(hwnd, &mut d) != 0 }
+}
+
+/// # Safety
+/// `hwnd` must be a live window owned by the caller.
+pub unsafe fn set_glass(hwnd: HWND, tint: u32, alpha: Option<u8>) {
+    if let Some(a) = alpha {
+        unsafe { policy(hwnd, ACCENT_ENABLE_ACRYLICBLURBEHIND, frost::pack(tint, a)); }
+    } else {
+        unsafe { policy(hwnd, ACCENT_DISABLED, 0); }
+    }
+}
 use super::{Cached, data_file, now_ms, read_file, write_file};
 use std::{io, path::PathBuf, sync::atomic::{AtomicU8, AtomicU64, Ordering::Relaxed}};
 

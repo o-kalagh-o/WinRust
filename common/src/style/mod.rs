@@ -25,7 +25,8 @@ mod windows_looks;
 mod classic;
 pub use classic::finish;
 
-pub use backdrop::{backdrop, set_glass};
+pub use backdrop::backdrop;
+pub use glass::{frost, set_glass};
 pub use bar::{
     AUTOHIDES, AutoHide, BAR_SIZES, ICON_SIZES, OPACITIES, SIDES, Side, align_left,
     alttab_per_monitor, autohide, autohide_mode, bar_opacity, bar_size, floating, icon_size,
@@ -179,6 +180,7 @@ pub fn reload() {
     atmos::reload();
     invalidate_bar();
     invalidate_glass();
+    frost::reload();
     screens::invalidate();
     invalidate_colors();
     invalidate_fonts();

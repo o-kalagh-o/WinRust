@@ -2,7 +2,7 @@
 
 use super::*;
 use super::icons::battery_level;
-use super::surface::{bg_layer, frame_buffer, layer_matches};
+use super::surface::{frame_buffer, layer_matches};
 use super::vertical::paint_vert;
 
 pub(crate) unsafe fn paint(hwnd: HWND) {
@@ -13,14 +13,14 @@ pub(crate) unsafe fn paint(hwnd: HWND) {
     GetClientRect(hwnd, &mut cr);
     let h = cr.bottom;
     if cr.right <= 0 || h <= 0 { EndPaint(hwnd, &ps); return; }
-    let alpha = bar_alpha();
+    let (_tone, alpha, native) = super::native::begin(hwnd);
     let per_pixel = alpha < 255;
     let dib = style().glass() || per_pixel || crate::dim::enabled();
     let previous = FRAME.get().bmp;
     let (dc, bits) = FRAME.with(|slot| frame_buffer(slot, wdc, cr.right, h, dib));
     if dc.is_null() { EndPaint(hwnd, &ps); return; }
     // Keep the other pixels and the animation timers from the last full frame.
-    if previous == FRAME.get().bmp && !vert() && layer_matches(hwnd, style().glass() || per_pixel) && super::strip::repaint(hwnd, wdc, dc, bits, cr, ps.rcPaint, alpha) { EndPaint(hwnd, &ps); return; }
+    if !native && previous == FRAME.get().bmp && !vert() && layer_matches(hwnd, style().glass() || per_pixel) && super::strip::repaint(hwnd, wdc, dc, bits, cr, ps.rcPaint, alpha) { EndPaint(hwnd, &ps); return; }
     BUSY.set(false); super::strip::note_frame(cr, alpha);
     if style().glass() && !bits.is_null() {
         std::slice::from_raw_parts_mut(bits, (cr.right * h) as usize).fill(0);
@@ -35,7 +35,7 @@ pub(crate) unsafe fn paint(hwnd: HWND) {
         liquid::home(None);
     } else {
         // the background (gradient, facets, hairlines) is the same every frame: drawn once per size / style, then copied
-        BitBlt(dc, 0, 0, cr.right, h, bg_layer(wdc, cr), 0, 0, SRCCOPY);
+        super::native::background(dc, wdc, cr, native);
         if per_pixel { bg = take_background(bits, cr.right, h); }
     }
     let _pm = winrust_common::dwrite::premultiplied_scope(!style().glass() && alpha < 255);

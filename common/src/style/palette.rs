@@ -56,9 +56,17 @@ pub const WARN: u32 = rgb(255, 214, 10);
 pub const BAD: u32 = rgb(255, 69, 58);
 
 pub fn pal() -> &'static Pal {
+    super::frost::palette().unwrap_or_else(theme_palette)
+}
+
+pub(super) fn theme_palette() -> &'static Pal {
     if let Some(t) = super::atmos::current() { return &t.pal; }
     let base = if style() == Style::Mac && mac_light() { &MAC_LIGHT } else { &PALS[ALL.iter().position(|&s| s == style()).unwrap_or(0)] };
     let Some(o) = custom_colors() else { return base };
+    cached_palette(base, o)
+}
+
+pub(super) fn cached_palette(base: &'static Pal, o: [u32; 8]) -> &'static Pal {
     // one leaked copy per (style, overrides): a handful at most, and pal() has to hand out a reference
     static CACHE: std::sync::Mutex<Vec<(usize, [u32; 8], &'static Pal)>> = std::sync::Mutex::new(Vec::new());
     let key = base as *const Pal as usize;
@@ -165,6 +173,7 @@ pub(super) fn save_colors(c: [u32; 8]) -> io::Result<()> {
 
 /// The bar's own icons: the text colour unless the user gave them one. A preset has its own colours, as in `pal`.
 pub fn icon_ink() -> u32 {
+    if let Some(p) = super::frost::palette() { return p.text; }
     custom_colors().filter(|_| super::atmos::current().is_none()).map(|c| c[7]).filter(|&c| c != u32::MAX).unwrap_or(pal().text)
 }
 

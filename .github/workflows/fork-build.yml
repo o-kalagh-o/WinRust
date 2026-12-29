@@ -2,7 +2,7 @@
 name: fork-build
 on:
   push:
-    branches: [fixed, main, 'fix/**', 'feat/**']
+    branches: [fixed, main, winrust-gpt, 'fix/**', 'feat/**']
   workflow_dispatch:
 
 permissions:
@@ -36,4 +36,4 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: WinRust-x64
-          path: dist/
+          path: dist/WinRust.exe

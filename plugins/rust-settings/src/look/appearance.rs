@@ -3,7 +3,15 @@ use crate::{Op, Row, note};
 use winrust_common::style::{self as st, Style, atmos::{self, Config, NAMES}};
 
 #[derive(Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Appearance { Theme, Landscape, Transparency, Grain }
+pub(crate) enum Appearance { Theme, Landscape, Transparency, Grain, BarGlass, ExplorerGlass, Tone, Opacity, Tint, Strength }
+use st::frost;
+
+fn tone(light: bool) -> &'static str {
+    if light { t!("Светлый", "Light") } else { t!("Тёмный", "Dark") }
+}
+
+const OPACITY: [u8; 15] = [20, 25, 30, 35, 40, 45, 50, 55, 60, 65, 70, 75, 80, 85, 90];
+const TINT: [u8; 6] = [5, 10, 15, 18, 20, 25];
 use Appearance::*;
 
 // Preserve the original fine steps and all previous selections, then offer
@@ -20,6 +28,12 @@ pub(crate) fn appearance_rows() -> Vec<Row> {
         Row::Switch(t!("Пиксельный пейзаж", "Pixel landscape", ar: "منظر طبيعي بالبكسل", ja: "ドット絵の風景", pt: "Paisagem pixelada", zh: "像素风景", cs: "Pixelová krajina", es: "Paisaje pixelado", de: "Pixellandschaft", fr: "Paysage pixelisé", tr: "Piksel manzarası", tw: "像素風景", ko: "픽셀 풍경", uk: "Піксельний пейзаж").into(), || atmos::current().map(|_| atmos::config().scenery), Op::Appearance(Landscape)),
         Row::Cycle(t!("Прозрачность", "Transparency", ar: "الشفافية", ja: "透明度", pt: "Transparência", zh: "透明度", cs: "Průhlednost", es: "Transparencia", de: "Transparenz", fr: "Transparence", tr: "Saydamlık", tw: "透明度", ko: "투명도", uk: "Прозорість").into(), || percent(atmos::config().transparency), Op::Appearance(Transparency)),
         Row::Cycle(t!("Зернистость", "Glass grain", ar: "تحبب الزجاج", ja: "ガラスの粒状感", pt: "Granulação do vidro", zh: "磨砂颗粒", cs: "Zrnitost skla", es: "Grano del vidrio", de: "Glaskörnung", fr: "Grain du verre", tr: "Cam dokusu", tw: "磨砂顆粒", ko: "유리 입자감", uk: "Зернистість").into(), || percent(atmos::config().grain), Op::Appearance(Grain)),
+        Row::Switch(t!("Матовое стекло на панели задач", "Frosted glass on Topbar").into(), || Some(frost::config().topbar), Op::Appearance(BarGlass)),
+        Row::Switch(t!("Матовое стекло в Rust Explorer", "Frosted glass on Rust Explorer").into(), || Some(frost::config().explorer), Op::Appearance(ExplorerGlass)),
+        Row::Cycle(t!("Тон стекла", "Glass tone").into(), || tone(frost::config().light).into(), Op::Appearance(Tone)),
+        Row::Cycle(t!("Непрозрачность стекла", "Glass opacity").into(), || format!("{} %", frost::config().opacity), Op::Appearance(Opacity)),
+        Row::Switch(t!("Тонировать стекло акцентным цветом", "Tint glass with Accent color").into(), || Some(frost::config().tint), Op::Appearance(Tint)),
+        Row::Cycle(t!("Сила тонировки стекла", "Glass tint strength").into(), || format!("{} %", frost::config().strength), Op::Appearance(Strength)),
     ]
 }
 
@@ -44,6 +58,7 @@ impl Appearance {
         match self {
             Theme => st::style() == Style::Normal,
             Transparency | Grain => atmos::current().is_some(),
+            Tone | Opacity | Strength => true,
             _ => false,
         }
     }
@@ -56,7 +71,13 @@ impl Appearance {
             }
             Transparency => Some(((0..=atmos::MAX_TRANSPARENCY).map(|v| format!("{v} %")).collect(), Some(cfg.transparency as usize))),
             Grain => Some((grain_levels().map(|v| format!("{v} %")).collect(), grain_levels().position(|v| v == cfg.grain))),
-            Landscape => None,
+            Tone => Some((vec![tone(false).into(), tone(true).into()], Some(frost::config().light as usize))),
+            Opacity | Strength => {
+                let c = frost::config();
+                let (levels, selected) = if self == Opacity { (&OPACITY[..], c.opacity) } else { (&TINT[..], c.strength) };
+                Some((levels.iter().map(|v| format!("{v} %")).collect(), levels.iter().position(|&v| v == selected)))
+            }
+            Landscape | BarGlass | ExplorerGlass | Tint => None,
         }
     }
 
@@ -77,7 +98,26 @@ impl Appearance {
         Some(cfg)
     }
 
+    fn glass_change(self, mut c: frost::Config, index: Option<usize>) -> Option<frost::Config> {
+        match (self, index) {
+            (BarGlass, None) => c.topbar = !c.topbar,
+            (ExplorerGlass, None) => c.explorer = !c.explorer,
+            (Tint, None) => c.tint = !c.tint,
+            (Tone, Some(i @ 0..=1)) => c.light = i == 1,
+            (Opacity, Some(i)) => c.opacity = *OPACITY.get(i)?,
+            (Strength, Some(i)) => c.strength = *TINT.get(i)?,
+            _ => return None,
+        }
+        Some(c)
+    }
+
     pub(crate) fn apply(self, index: Option<usize>) {
+        if matches!(self, BarGlass | ExplorerGlass | Tone | Opacity | Tint | Strength) {
+            if let Some(next) = self.glass_change(frost::config(), index) && frost::save(next).is_err() {
+                note(t!("Не удалось сохранить настройки стекла.", "Could not save glass settings.").into());
+            }
+            return;
+        }
         // A style broadcast can arrive while a picker in this window is open.
         if st::style() != Style::Normal {
             note(theme_name());
@@ -102,6 +142,20 @@ pub(super) fn colors_locked() -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn glass_pickers_are_independent_of_the_theme() {
+        let c = frost::Config { topbar: false, explorer: false, light: false, tint: true, strength: 18, opacity: 70 };
+        assert_eq!(BarGlass.glass_change(c, None), Some(frost::Config { topbar: true, ..c }));
+        assert_eq!(ExplorerGlass.glass_change(c, None), Some(frost::Config { explorer: true, ..c }));
+        assert_eq!(Tint.glass_change(c, None), Some(frost::Config { tint: false, ..c }));
+        assert!(Tone.glass_change(c, Some(1)).unwrap().light);
+        assert!(Tone.glass_change(c, Some(2)).is_none());
+        assert_eq!(Opacity.glass_change(c, Some(0)).unwrap().opacity, 20);
+        assert_eq!(Opacity.glass_change(c, Some(14)).unwrap().opacity, 90);
+        assert!(Opacity.glass_change(c, Some(15)).is_none());
+        assert_eq!(Strength.glass_change(c, Some(3)), Some(c));
+    }
 
     #[test]
     fn landscape_switch_only_changes_the_scenery() {

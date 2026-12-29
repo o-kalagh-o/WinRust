@@ -44,6 +44,7 @@ pub(crate) unsafe extern "system" fn proc(h: HWND, m: u32, wp: WPARAM, lp: LPARA
             } else {
                 rowicons::refresh_types();
                 thumbicons::clear_cache(); listing::pictures::clear_caches();
+                ui::glass::sync(h);
                 ui::restyle(h);
                 winrust_common::icons::apply_explorer(h);
             }
@@ -55,6 +56,10 @@ pub(crate) unsafe extern "system" fn proc(h: HWND, m: u32, wp: WPARAM, lp: LPARA
         }
         match m {
             WM_CREATE => on_create(h),
+            WM_ENTERSIZEMOVE | WM_EXITSIZEMOVE if !desk() => {
+                ui::glass::moving(h, m == WM_ENTERSIZEMOVE);
+                DefWindowProcW(h, m, wp, lp)
+            }
             WM_DPICHANGED => {
                 let old = ui::sc(96) as isize;
                 let dpi = (wp & 0xFFFF) as isize;

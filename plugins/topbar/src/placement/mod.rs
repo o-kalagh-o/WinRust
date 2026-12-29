@@ -137,7 +137,6 @@ pub(crate) unsafe fn mac_glass(hwnd: HWND) {
         let none = 0xFFFF_FFFEu32; // DWMWA_COLOR_NONE: the glass draws its own rim
         DwmSetWindowAttribute(hwnd, 34, &none as *const u32 as _, 4);
     } else {
-        i18n::style::set_glass(hwnd, 0, None);
         let none = 0xFFFF_FFFFu32; // DWMWA_COLOR_DEFAULT
         DwmSetWindowAttribute(hwnd, 34, &none as *const u32 as _, 4);
     }

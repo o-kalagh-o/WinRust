@@ -36,6 +36,7 @@ pub(crate) unsafe fn layout_nav_and_list(cw: i32, ch: i32) {
         return;
     }
     NAV_LAST_NW.set(nw);
+    glass::layout(nav, nw, top);
     NAV_LAST_DW.set(dw);
     LAST_SIZE.set((cw, ch));
     let _gm = overlays::layout_guard(main_list);

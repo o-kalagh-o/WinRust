@@ -7,6 +7,7 @@ use std::{cell::{Cell, RefCell}, collections::HashMap, path::Path};
 use windows_sys::Win32::{Graphics::Gdi::*, System::SystemInformation::GetTickCount64};
 
 mod frame;
+pub(crate) mod glass;
 mod thumb_rename;
 mod list_draw;
 mod overlays;
@@ -283,7 +284,6 @@ pub(crate) fn press(key: i32) { PRESS.set((key, now())); }
 pub(crate) fn hover_amt(key: i32, on: bool) -> f32 { hv(key, on) }
 /// Press flash (1..0) of such an element.
 pub(crate) fn press_amt(key: i32) -> f32 { press_t(key) }
-
 /// `font`, kept for good: for a paint that runs on every frame. Never `DeleteObject` it.
 pub(crate) fn kept_font(px: i32, weight: i32, face: &'static str) -> isize {
     thread_local!(static KEPT: RefCell<HashMap<(i32, i32, &'static str), isize>> = RefCell::new(HashMap::new()));

@@ -158,6 +158,7 @@ pub(crate) unsafe fn sync() {
         let edge = current_edge();
         for (w, m) in bars() {
             if crate::mac_dock() {
+                crate::paint::native::sync(w);
                 crate::mac_glass(w);
                 crate::liquid::aside(w, true);
             } else {

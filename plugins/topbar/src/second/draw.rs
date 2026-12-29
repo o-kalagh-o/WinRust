@@ -16,7 +16,7 @@ pub(super) unsafe fn paint(hwnd: HWND) {
         EndPaint(hwnd, &ps);
         return;
     }
-    let alpha = bar_alpha();
+    let (_tone, alpha, native) = crate::paint::native::begin(hwnd);
     let per_pixel = alpha < 255;
     let dib = per_pixel || crate::dim::enabled();
     let (dc, bits) = FRAMES.with_borrow_mut(|frames| {
@@ -32,7 +32,9 @@ pub(super) unsafe fn paint(hwnd: HWND) {
     let [f_txt, f_small, f_glyph, f_bold] = bar_fonts();
     let of = SelectObject(dc, f_txt);
     let p = pal();
-    if crate::win7() {
+    if native {
+        fill(dc, cr, p.bg, 0);
+    } else if crate::win7() {
         crate::paint::win7_layer(dc, cr); // the same Windows 7 pane as the main bar's, hairline included
     } else {
         if i18n::style::atmos::current().is_some() {
