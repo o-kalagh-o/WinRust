@@ -140,13 +140,14 @@ impl Appearance {
     }
 
     fn glass_change(self, mut c: frost::Config, index: Option<usize>) -> Option<frost::Config> {
+        let enabled = |surface| match surface { Topbar => c.topbar, Explorer => c.explorer };
         match (self, index) {
             (BarGlass, None) => c.topbar = !c.topbar,
             (ExplorerGlass, None) => c.explorer = !c.explorer,
-            (Tint(surface), None) if surface_enabled(surface) => set_tint(&mut c, surface),
-            (Tone(surface), Some(i @ 0..=1)) if surface_enabled(surface) => set_tone(&mut c, surface, i == 1),
-            (Opacity(surface), Some(i)) if surface_enabled(surface) => set_opacity(&mut c, surface, *OPACITY.get(i)?),
-            (Strength(surface), Some(i)) if surface_enabled(surface) => set_strength(&mut c, surface, *TINT.get(i)?),
+            (Tint(surface), None) if enabled(surface) => set_tint(&mut c, surface),
+            (Tone(surface), Some(i @ 0..=1)) if enabled(surface) => set_tone(&mut c, surface, i == 1),
+            (Opacity(surface), Some(i)) if enabled(surface) => set_opacity(&mut c, surface, *OPACITY.get(i)?),
+            (Strength(surface), Some(i)) if enabled(surface) => set_strength(&mut c, surface, *TINT.get(i)?),
             (HoverRadius, Some(i)) => c.radius = *RADIUS.get(i)?,
             _ => return None,
         }
@@ -191,7 +192,7 @@ mod tests {
         let c = frost::Config { topbar: true, explorer: true, topbar_glass: glass, explorer_glass: glass, radius: frost::AUTO_RADIUS };
         assert_eq!(BarGlass.glass_change(c, None), Some(frost::Config { topbar: false, ..c }));
         assert_eq!(ExplorerGlass.glass_change(c, None), Some(frost::Config { explorer: false, ..c }));
-        assert!(!matches!(Tint(Topbar).glass_change(c, None), Some(next) if next.topbar_glass.tint));
+        assert!(!Tint(Topbar).glass_change(c, None).unwrap().topbar_glass.tint);
         assert!(Tone(Topbar).glass_change(c, Some(1)).unwrap().topbar_glass.light);
         assert!(Tone(Topbar).glass_change(c, Some(2)).is_none());
         assert_eq!(Opacity(Topbar).glass_change(c, Some(0)).unwrap().topbar_glass.opacity, 20);
