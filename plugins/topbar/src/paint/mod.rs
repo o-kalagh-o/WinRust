@@ -35,7 +35,7 @@ pub(crate) use logo::{StartLogoStyle, navigation_px, start_logo};
 pub(crate) use side_clock::{NARROW_PAD_X, paint_vert_clock, side_clock_rect, vert_clock_h};
 pub(crate) use strip::{draw_widgets, invalidate_widgets};
 pub(crate) use surface::{
-    FrameBuf, back_buffer, bar_alpha, bar_btn_inset, bar_btn_rad,
+    FrameBuf, back_buffer, bar_alpha, bar_btn_inset, bar_btn_rad, highlight_corner, highlight_rad,
     bar_compact_icon, bar_fonts, bar_label_pad, bar_mark_gap, composite_pixel, frame_buffer, key_of, layer, present, take_background,
 };
 pub(crate) use win7::win7_layer;

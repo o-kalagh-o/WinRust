@@ -29,10 +29,10 @@ pub(super) unsafe fn paint_vert(dc: HDC, cr: RECT, fonts: [HFONT; 4]) {
             let att = !act && flash_phase() && flashing_in(&b.wins); // flashing: blinks until it is activated (#129)
             let (th, ta, tp) = (hv(i as i32, hot == i as i32), hv(2000 + i as i32, act), press_t(i as i32));
             if th > 0.01 || ta > 0.01 || tp > 0.0 {
-                fill(dc, r, mix(mix(mix(pal().bg, pal().hover, th), active_bg, ta), pal().accent, 0.5 * tp), sc(8));
+                fill(dc, r, mix(mix(mix(pal().bg, pal().hover, th), active_bg, ta), pal().accent, 0.5 * tp), highlight_rad(sc(8)));
             }
             if att {
-                fill(dc, r, mix(pal().bg, pal().accent, 0.4), sc(8));
+                fill(dc, r, mix(pal().bg, pal().accent, 0.4), highlight_rad(sc(8)));
             }
             if i == 0 {
                 start_logo(dc, r, th, tp);
@@ -71,7 +71,7 @@ pub(super) unsafe fn paint_vert(dc: HDC, cr: RECT, fonts: [HFONT; 4]) {
 
     let has_chevron = tray::chevron_shown();
     if has_chevron {
-        glow(dc, TAPP, hot == TAPP, cell(l.apps.0, sc(24)), pal().bg, pal().hover, sc(8));
+        glow(dc, TAPP, hot == TAPP, cell(l.apps.0, sc(24)), pal().bg, pal().hover, highlight_rad(sc(8)));
         let turn = hv(TF_KEY, IsWindowVisible(TRAYFLY.get()) != 0);
         chevron(dc, cx, l.apps.0 + sc(12), status_sc(5), if left { 90.0 } else { 270.0 } + 180.0 * turn, mix(icon_ink(), pal().accent, turn));
     }
@@ -81,7 +81,7 @@ pub(super) unsafe fn paint_vert(dc: HDC, cr: RECT, fonts: [HFONT; 4]) {
         for (k, &ix) in bar.iter().enumerate() {
             let (id, ti) = (k + 1, &t[ix]);
             let y = l.apps.0 + tray::tray_slot(k, has_chevron) as i32 * sc(24);
-            glow(dc, TAPP + id as i32, hot == TAPP + id as i32, cell(y, sc(24)), pal().bg, pal().hover, sc(8));
+            glow(dc, TAPP + id as i32, hot == TAPP + id as i32, cell(y, sc(24)), pal().bg, pal().hover, highlight_rad(sc(8)));
             if !ti.icon.is_null() {
                 let r = tray::main_icon_bounds(cr, y);
                 let size = r.right - r.left;
@@ -93,13 +93,13 @@ pub(super) unsafe fn paint_vert(dc: HDC, cr: RECT, fonts: [HFONT; 4]) {
 
     paint_power(dc, &l, hot, f_glyph, cell);
     if lang_slot() > 0 {
-        glow(dc, LANG, hot == LANG, cell(l.sys.0, sc(lang_slot())), pal().bg, pal().hover, sc(8));
+        glow(dc, LANG, hot == LANG, cell(l.sys.0, sc(lang_slot())), pal().bg, pal().hover, highlight_rad(sc(8)));
     }
     let has_grp = net_slot() > 0 || vol_slot() > 0 || BAT.get().0 >= 0;
     let grp = cell(l.sys.0 + sc(lang_slot() + 2), l.sys.1 - l.sys.0 - sc(lang_slot() + 2));
     let (tg, pg) = (hv(SYS_GRP, matches!(hot, WIFI_I | VOL_I | BAT_I | DEV_I) || matches!(fly::open_kind(), Some(fly::Kind::Quick | fly::Kind::Volume | fly::Kind::Wifi))), press_t(WIFI_I).max(press_t(VOL_I)).max(press_t(BAT_I)));
     if has_grp && (tg > 0.01 || pg > 0.0) {
-        fill(dc, grp, mix(mix(pal().bg, tray::hover::color(), tg), pal().accent, 0.5 * pg), sc(8));
+        fill(dc, grp, mix(mix(pal().bg, tray::hover::color(), tg), pal().accent, 0.5 * pg), highlight_rad(sc(8)));
     }
     SelectObject(dc, f_bold);
     if lang_slot() > 0 {
@@ -132,7 +132,7 @@ pub(super) unsafe fn paint_vert(dc: HDC, cr: RECT, fonts: [HFONT; 4]) {
 
     if l.clock.1 <= l.clock.0 { return; }
     let cb = side_clock_rect(cr.right, l.clock.0, l.clock.1, titles, sc(NARROW_PAD_X), sc(6));
-    glow(dc, CLOCK, hot == CLOCK || fly::is_open(fly::Kind::Cal) && !fly::month_only(), cb, pal().bg, pal().hover, sc(8));
+    glow(dc, CLOCK, hot == CLOCK || fly::is_open(fly::Kind::Cal) && !fly::month_only(), cb, pal().bg, pal().hover, highlight_rad(sc(8)));
     paint_vert_clock(dc, cb, f_bold, f_small);
 }
 

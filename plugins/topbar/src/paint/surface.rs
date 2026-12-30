@@ -255,7 +255,21 @@ pub(crate) fn bar_btn_inset() -> i32 {
 
 /// Corner radius of the bar's app buttons.
 pub(crate) fn bar_btn_rad() -> i32 {
-    sc(if win7() { 7 } else { 8 })
+    highlight_rad(sc(if win7() { 7 } else { 8 }))
+}
+
+pub(crate) fn highlight_rad(default: i32) -> i32 {
+    match i18n::style::frost::config().radius {
+        i18n::style::frost::AUTO_RADIUS => default,
+        radius => sc(i32::from(radius) * 2),
+    }
+}
+
+pub(crate) fn highlight_corner(default: i32) -> i32 {
+    match i18n::style::frost::config().radius {
+        i18n::style::frost::AUTO_RADIUS => default,
+        radius => sc(i32::from(radius)),
+    }
 }
 
 /// Distance from a button's bottom edge to the running-app mark.

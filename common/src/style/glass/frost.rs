@@ -4,41 +4,69 @@ use crate::style::{self, Cached, mix, rgb};
 use std::{cell::Cell, io};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Config {
-    pub topbar: bool,
-    pub explorer: bool,
+pub struct GlassConfig {
     pub light: bool,
     pub opacity: u8,
     pub tint: bool,
     pub strength: u8,
 }
 
-const DEFAULT: Config = Config { topbar: false, explorer: false, light: false, opacity: 70, tint: true, strength: 18 };
+const DEFAULT_GLASS: GlassConfig = GlassConfig { light: false, opacity: 70, tint: true, strength: 18 };
+pub const AUTO_RADIUS: u8 = 255;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Config {
+    pub topbar: bool,
+    pub explorer: bool,
+    pub topbar_glass: GlassConfig,
+    pub explorer_glass: GlassConfig,
+    pub radius: u8,
+}
+
+const DEFAULT: Config = Config { topbar: false, explorer: false, topbar_glass: DEFAULT_GLASS, explorer_glass: DEFAULT_GLASS, radius: AUTO_RADIUS };
 pub const MAX_STRENGTH: u8 = 50;
 const FILE: &str = "frosted.txt";
 static SETTINGS: Cached<Config> = Cached::new(FILE, DEFAULT);
 
+fn set_glass(g: &mut GlassConfig, key: &str, n: u32) {
+    match key {
+        "light" => g.light = n != 0,
+        "opacity" => g.opacity = n.clamp(20, 90) as u8,
+        "tint" => g.tint = n != 0,
+        "strength" => g.strength = n.min(u32::from(MAX_STRENGTH)) as u8,
+        _ => {}
+    }
+}
+
 fn parse(text: &str) -> Config {
-    let mut c = DEFAULT;
-    for line in text.lines() {
-        let Some((key, value)) = line.split_once('=') else { continue };
-        let Ok(n) = value.trim().parse::<u32>() else { continue };
-        match key.trim() {
+    let entries = text.lines().filter_map(|line| {
+        let (key, value) = line.split_once('=')?;
+        Some((key.trim(), value.trim().parse::<u32>().ok()?))
+    });
+    // Shared keys are fallbacks, even if they occur after a surface override.
+    let mut legacy = DEFAULT_GLASS;
+    for (key, n) in entries.clone() { set_glass(&mut legacy, key, n); }
+    let mut c = Config { topbar_glass: legacy, explorer_glass: legacy, ..DEFAULT };
+    for (key, n) in entries {
+        match key {
             "topbar" => c.topbar = n != 0,
             "explorer" => c.explorer = n != 0,
-            "light" => c.light = n != 0,
-            "opacity" => c.opacity = n.clamp(20, 90) as u8,
-            "tint" => c.tint = n != 0,
-            "strength" => c.strength = n.min(u32::from(MAX_STRENGTH)) as u8,
-            _ => {}
+            "radius" => c.radius = if n == u32::from(AUTO_RADIUS) { AUTO_RADIUS } else { n.min(16) as u8 },
+            _ => {
+                if let Some(k) = key.strip_prefix("topbar_") { set_glass(&mut c.topbar_glass, k, n); }
+                if let Some(k) = key.strip_prefix("explorer_") { set_glass(&mut c.explorer_glass, k, n); }
+            }
         }
     }
     c
 }
 
 fn encode(c: Config) -> String {
-    format!("topbar={}\nexplorer={}\nlight={}\nopacity={}\ntint={}\nstrength={}\n",
-        c.topbar as u8, c.explorer as u8, c.light as u8, c.opacity, c.tint as u8, c.strength)
+    format!("topbar={}\nexplorer={}\ntopbar_light={}\ntopbar_opacity={}\ntopbar_tint={}\ntopbar_strength={}\nexplorer_light={}\nexplorer_opacity={}\nexplorer_tint={}\nexplorer_strength={}\nradius={}\n",
+        c.topbar as u8, c.explorer as u8,
+        c.topbar_glass.light as u8, c.topbar_glass.opacity, c.topbar_glass.tint as u8, c.topbar_glass.strength,
+        c.explorer_glass.light as u8, c.explorer_glass.opacity, c.explorer_glass.tint as u8, c.explorer_glass.strength,
+        c.radius)
 }
 
 pub fn config() -> Config { SETTINGS.get(|s| parse(s.unwrap_or_default())) }
@@ -56,7 +84,7 @@ fn tone(light: bool) -> u32 {
     if light { rgb(242, 242, 245) } else { rgb(20, 20, 24) }
 }
 
-fn color(c: Config, accent: u32) -> u32 {
+fn color(c: GlassConfig, accent: u32) -> u32 {
     let amount = if c.tint { c.strength.min(MAX_STRENGTH) } else { 0 };
     mix(tone(c.light), accent, f32::from(amount) / 100.0)
 }
@@ -67,10 +95,23 @@ pub(super) fn pack(tint: u32, a: u8) -> u32 { (tint & 0x00ff_ffff) | (u32::from(
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Material { Solid, Acrylic, Blur }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Surface { Topbar, Explorer }
+
+fn glass(c: Config, surface: Surface) -> GlassConfig {
+    match surface { Surface::Topbar => c.topbar_glass, Surface::Explorer => c.explorer_glass }
+}
+
+pub fn surface_config(surface: Surface) -> GlassConfig { glass(config(), surface) }
+
 impl Material {
     // The client supplies the same tint on both paths; Acrylic only supplies the blur.
     pub fn background_alpha(self) -> u8 {
-        match self { Self::Solid => 255, Self::Acrylic | Self::Blur => alpha(config().opacity) }
+        self.background_alpha_for(Surface::Topbar)
+    }
+
+    pub fn background_alpha_for(self, surface: Surface) -> u8 {
+        match self { Self::Solid => 255, Self::Acrylic | Self::Blur => alpha(glass(config(), surface).opacity) }
     }
 }
 
@@ -110,9 +151,13 @@ thread_local! { static TONE: Cell<Option<&'static style::Pal>> = const { Cell::n
 pub struct Paint(Option<&'static style::Pal>);
 
 pub fn paint(material: Material) -> Paint {
+    paint_for(material, Surface::Topbar)
+}
+
+pub fn paint_for(material: Material, surface: Surface) -> Paint {
     let current = (material != Material::Solid).then(|| {
         let base = style::palette::theme_palette();
-        style::palette::cached_palette(base, overrides(config(), style::shared_accent()))
+        style::palette::cached_palette(base, overrides(glass(config(), surface), style::shared_accent()))
     });
     Paint(TONE.replace(current))
 }
@@ -124,7 +169,7 @@ impl Drop for Paint {
 pub(in crate::style) fn palette() -> Option<&'static style::Pal> { TONE.get() }
 pub fn painting_glass() -> bool { TONE.get().is_some() }
 
-fn overrides(c: Config, accent: u32) -> [u32; 8] {
+fn overrides(c: GlassConfig, accent: u32) -> [u32; 8] {
     let mut colors = [u32::MAX; 8];
     colors[0] = color(c, accent);
     colors[4] = accent;
@@ -139,15 +184,15 @@ mod tests {
 
     #[test]
     fn neutral_tones_and_accent() {
-        let dark = Config { tint: false, ..DEFAULT };
+        let dark = GlassConfig { tint: false, ..DEFAULT_GLASS };
         assert_eq!(color(dark, 0xff), 0x181414);
-        assert_eq!(color(Config { light: true, ..dark }, 0), 0xf5f2f2);
-        assert_eq!(color(DEFAULT, rgb(120, 20, 124)), rgb(38, 20, 42));
-        assert_eq!(color(Config { strength: 255, ..DEFAULT }, rgb(120, 20, 124)), rgb(70, 20, 74));
+        assert_eq!(color(GlassConfig { light: true, ..dark }, 0), 0xf5f2f2);
+        assert_eq!(color(DEFAULT_GLASS, rgb(120, 20, 124)), rgb(38, 20, 42));
+        assert_eq!(color(GlassConfig { strength: 255, ..DEFAULT_GLASS }, rgb(120, 20, 124)), rgb(70, 20, 74));
         let red = rgb(220, 20, 24);
-        assert_eq!(overrides(DEFAULT, red)[4], red);
-        assert_eq!(color(Config { strength: 5, ..DEFAULT }, red), rgb(30, 20, 24));
-        assert_eq!(color(Config { strength: 50, ..DEFAULT }, red), rgb(120, 20, 24));
+        assert_eq!(overrides(DEFAULT_GLASS, red)[4], red);
+        assert_eq!(color(GlassConfig { strength: 5, ..DEFAULT_GLASS }, red), rgb(30, 20, 24));
+        assert_eq!(color(GlassConfig { strength: 50, ..DEFAULT_GLASS }, red), rgb(120, 20, 24));
     }
 
     #[test]
@@ -178,9 +223,21 @@ mod tests {
 
     #[test]
     fn settings_round_trip() {
-        let c = Config { topbar: true, explorer: true, light: true, opacity: 40, tint: false, strength: 12 };
+        let old = parse("topbar=1\nexplorer=1\nlight=1\nopacity=40\ntint=0\nstrength=12");
+        let shared = GlassConfig { light: true, opacity: 40, tint: false, strength: 12 };
+        assert_eq!((old.topbar_glass, old.explorer_glass, old.radius), (shared, shared, AUTO_RADIUS));
+        let mixed = parse("topbar_opacity=35\nopacity=40\ntint=0\nexplorer_tint=1");
+        assert_eq!((mixed.topbar_glass.opacity, mixed.explorer_glass.opacity), (35, 40));
+        assert!(!mixed.topbar_glass.tint && mixed.explorer_glass.tint);
+        let c = Config { explorer_glass: DEFAULT_GLASS, radius: 0, ..old };
+        assert_eq!(parse("radius=17").radius, 16);
+        assert_eq!(parse(&encode(old)), old);
         assert_eq!(parse(&encode(c)), c);
         assert_eq!(parse(""), DEFAULT);
-        assert_eq!(parse("opacity=980\nstrength=80"), Config { opacity: 90, strength: MAX_STRENGTH, ..DEFAULT });
+        let migrated = parse("opacity=980\nstrength=80");
+        assert_eq!(migrated.topbar_glass.opacity, 90);
+        assert_eq!(migrated.explorer_glass.opacity, 90);
+        assert_eq!(migrated.topbar_glass.strength, MAX_STRENGTH);
+        assert_eq!(migrated.explorer_glass.strength, MAX_STRENGTH);
     }
 }

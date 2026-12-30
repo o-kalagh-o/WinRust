@@ -130,13 +130,11 @@ pub(crate) unsafe fn finish_nav_drag(h: HWND, x: i32, y: i32, i: usize, moving: 
     }
 }
 
-/// Ignore pin or favorite reordering over a docked drive. The covered rows are not drop targets.
+/// Ignore pin or favorite reordering outside the pane.
 pub(crate) unsafe fn in_pane(h: HWND, x: i32, y: i32) -> bool {
     let mut cr: RECT = std::mem::zeroed();
     GetClientRect(h, &mut cr);
-    x >= 0 && x < cr.right && NAV.with_borrow(|rows| {
-        docked_drives(rows, cr.bottom, NAVSCROLL.get()).is_none_or(|(_, top)| y < top)
-    })
+    x >= 0 && x < cr.right && y >= 0 && y < cr.bottom
 }
 
 /// The gap inside `range` nearest to height `y`: 0 above its first row, `range.len()` below its last.

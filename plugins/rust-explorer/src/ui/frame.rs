@@ -111,10 +111,10 @@ pub fn style_browser_list(list: HWND, edit: HWND) {
 pub(crate) fn style_list_with_font(list: HWND, body: isize) {
     unsafe {
         let mode = glass::for_window(list);
-        let _tone = winrust_common::style::frost::paint(mode);
+        let _tone = winrust_common::style::frost::paint_for(mode, winrust_common::style::frost::Surface::Explorer);
         let light = if mode == winrust_common::style::frost::Material::Solid {
             winrust_common::style::style().light()
-        } else { winrust_common::style::frost::config().light };
+        } else { winrust_common::style::frost::surface_config(winrust_common::style::frost::Surface::Explorer).light };
         SetWindowTheme(list, w(if light { "Explorer" } else { "DarkMode_Explorer" }).as_ptr(), ptr::null());
         let hdr = SendMessageW(list, LVM_GETHEADER, 0, 0) as HWND;
         SetWindowTheme(hdr, w(if light { "ItemsView" } else { "DarkMode_ItemsView" }).as_ptr(), ptr::null());

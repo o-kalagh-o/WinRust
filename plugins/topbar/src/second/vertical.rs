@@ -224,14 +224,14 @@ pub(super) unsafe fn paint_vert(hwnd: HWND, dc: HDC, cr: RECT, fonts: [HFONT; 4]
             RECT { left: lft, top, right: rgt, bottom: top + side.cell }
         };
         let c0 = cell(0);
-        glow(dc, CHEV, hot == CHEV, c0, pal().bg, tray::hover::color(), sc(8));
+        glow(dc, CHEV, hot == CHEV, c0, pal().bg, tray::hover::color(), highlight_rad(sc(8)));
         chevron(dc, cx, (c0.top + c0.bottom) / 2, icon_sc(5), if left { 90.0 } else { 270.0 }, pal().dim);
         let size = sc(crate::tray::tray_px());
         TAPPS.with_borrow(|t| {
             for (k, &i) in kept.iter().enumerate() {
                 let Some(app) = t.get(i) else { continue };
                 if hot == TAPP + k as i32 {
-                    fill(dc, cell(k + 1), tray::hover::color(), sc(8));
+                    fill(dc, cell(k + 1), tray::hover::color(), highlight_rad(sc(8)));
                 }
                 let bounds = tray_icon_bounds(cr, &side, k, size);
                 icon_contrast::draw_tray(dc, bounds.left, bounds.top, app.icon, size);
@@ -242,7 +242,7 @@ pub(super) unsafe fn paint_vert(hwnd: HWND, dc: HDC, cr: RECT, fonts: [HFONT; 4]
 
     if side.clock {
         let cb = crate::paint::side_clock_rect(cr.right, cr.bottom - side.clock_w, cr.bottom - sc(6), titles, sc(crate::paint::NARROW_PAD_X), sc(6));
-        glow(dc, CLOCK, hot == CLOCK, cb, pal().bg, tray::hover::color(), sc(8));
+        glow(dc, CLOCK, hot == CLOCK, cb, pal().bg, tray::hover::color(), highlight_rad(sc(8)));
         crate::paint::paint_vert_clock(dc, cb, f_bold, f_small);
     }
 }

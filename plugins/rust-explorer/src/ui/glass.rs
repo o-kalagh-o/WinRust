@@ -27,7 +27,7 @@ pub(crate) unsafe fn for_window(h: HWND) -> Material {
 }
 
 pub(crate) unsafe fn begin(dc: HDC, r: RECT, mode: Material) -> frost::Paint {
-    let scope = frost::paint(mode);
+    let scope = frost::paint_for(mode, frost::Surface::Explorer);
     fill_rect_solid(dc, &r, pal().bg);
     if mode == Material::Solid { winrust_common::style::backdrop(dc, r, sc(100) as f32 / 100.0); }
     scope
@@ -99,7 +99,7 @@ pub(crate) unsafe fn show(wdc: HDC, dc: HDC, r: RECT, mode: Material) {
         GdiFlush();
         let stride = s.width as usize;
         let pixels = std::slice::from_raw_parts_mut(s.bits, stride * h as usize);
-        let (bg, alpha) = (pal().bg, mode.background_alpha());
+        let (bg, alpha) = (pal().bg, mode.background_alpha_for(frost::Surface::Explorer));
         for row in pixels.chunks_exact_mut(stride) { composite(&mut row[..w as usize], bg, alpha); }
         BitBlt(wdc, r.left, r.top, w, h, s.dc, 0, 0, SRCCOPY) != 0
     });

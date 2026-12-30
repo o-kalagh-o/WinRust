@@ -28,20 +28,20 @@ pub(crate) unsafe fn paint(dc: HDC, cr: RECT, fonts: [HFONT; 4]) {
     // Start
     let start_w = l.btn_width(0);
     if start_w > 0 {
-        wash(dc, tile(l.start_x, start_w), lit(0, hot == 0 || fly::is_open(fly::Kind::Start)), sc(9));
+        wash(dc, tile(l.start_x, start_w), lit(0, hot == 0 || fly::is_open(fly::Kind::Start)), highlight_corner(sc(9)));
         start_mark(dc, l.start_x as f32 + start_w as f32 / 2.0, mid as f32, (rest * 0.68).round(), mark, 0.9 - 0.3 * press_t(0));
     }
 
     // search: a pill, or just the magnifier
     let (sx, sw, pill) = search();
     if sw > 0 && !pill {
-        wash(dc, tile(sx - sc(2), sw + sc(4)), lit(SEARCH, hot == SEARCH), sc(9));
+        wash(dc, tile(sx - sc(2), sw + sc(4)), lit(SEARCH, hot == SEARCH), highlight_corner(sc(9)));
         magnifier(dc, (sx + sw / 2) as f32, mid as f32, (rest * 0.6).round(), mark, 0.9 - 0.3 * press_t(SEARCH));
     }
     // Task View: two windows, one behind the other
     let (tx, tw) = taskview();
     if tw > 0 {
-        wash(dc, tile(tx - sc(2), tw + sc(4)), lit(TASKVIEW, hot == TASKVIEW || IsWindowVisible(SWWND.get()) != 0), sc(9));
+        wash(dc, tile(tx - sc(2), tw + sc(4)), lit(TASKVIEW, hot == TASKVIEW || IsWindowVisible(SWWND.get()) != 0), highlight_corner(sc(9)));
         windows_mark(dc, (tx + tw / 2) as f32, mid as f32, (rest * 0.62).round(), mark, 0.9 - 0.3 * press_t(TASKVIEW));
     }
     if sw > 0 && pill {
@@ -79,7 +79,7 @@ pub(crate) unsafe fn paint(dc: HDC, cr: RECT, fonts: [HFONT; 4]) {
             let tp = press_t(k);
             let key = b.pin.map(|p| -(p as isize) - 1).or_else(|| b.wins.first().map(|&w| w as isize)).unwrap_or(0);
             let att = !act && flash_phase() && flashing_in(&b.wins);
-            wash(dc, tile(x, l.bw), if act { 0.13 } else { 0.0 } + lit(k, hot == k), sc(9));
+            wash(dc, tile(x, l.bw), if act { 0.13 } else { 0.0 } + lit(k, hot == k), highlight_corner(sc(9)));
             let s = (app_rest * (0.7 + 0.3 * appear(key))).round();
             let lift = hop(key, !b.wins.is_empty(), att && attention_mode() == attention::Mode::Blink) * sc(4) as f32;
             let ic = match b.pin {
@@ -113,7 +113,7 @@ pub(crate) unsafe fn paint(dc: HDC, cr: RECT, fonts: [HFONT; 4]) {
     let has_chevron = tray::chevron_shown();
     if has_chevron {
         let open_tf = IsWindowVisible(TRAYFLY.get()) != 0;
-        wash(dc, cell(l.apps.0, sc(24)), lit(TAPP, hot == TAPP || open_tf), sc(8));
+        wash(dc, cell(l.apps.0, sc(24)), lit(TAPP, hot == TAPP || open_tf), highlight_corner(sc(8)));
         let turn = ease(hv(TF_KEY, open_tf));
         let cc = cell(l.apps.0, sc(24));
         chevron(dc, (cc.left + cc.right) / 2, mid, icon_sc(5), 180.0 + 180.0 * turn, mix(mark, pal().accent, turn));
@@ -123,7 +123,7 @@ pub(crate) unsafe fn paint(dc: HDC, cr: RECT, fonts: [HFONT; 4]) {
         for (k, &ix) in bar.iter().enumerate() {
             let (i, ti) = (k + 1, &t[ix]);
             let x = l.apps.0 + tray::tray_slot(k, has_chevron) as i32 * sc(24);
-            wash(dc, cell(x, sc(24)), lit(TAPP + i as i32, hot == TAPP + i as i32), sc(8));
+            wash(dc, cell(x, sc(24)), lit(TAPP + i as i32, hot == TAPP + i as i32), highlight_corner(sc(8)));
             if !ti.icon.is_null() {
                 let size = sc(tray::tray_px());
                 let (dx, dy) = (x + (sc(24) - size) / 2, mid - size / 2);
@@ -139,11 +139,11 @@ pub(crate) unsafe fn paint(dc: HDC, cr: RECT, fonts: [HFONT; 4]) {
     paint_power(dc, &l, hot, f_glyph, |s, len| RECT { left: s, top, right: s + len, bottom: bot });
     let tb = RECT { left: l.sys.0, top, right: l.sys.1, bottom: bot };
     let (st, vink) = status();
-    wash(dc, cell(tb.left, st.lang), lit(LANG, hot == LANG), sc(8));
+    wash(dc, cell(tb.left, st.lang), lit(LANG, hot == LANG), highlight_corner(sc(8)));
     let grp = RECT { left: tb.left + st.pill, top, right: tb.right, bottom: bot };
     let has_grp = net_slot() > 0 || vol_slot() > 0 || BAT.get().0 >= 0 || st.dev_n > 0;
     let tg = hv(SYS_GRP, matches!(hot, WIFI_I | VOL_I | BAT_I | DEV_I) || fly::is_open(fly::Kind::Quick));
-    if has_grp { wash(dc, grp, tg * 0.1 + press_t(WIFI_I).max(press_t(VOL_I)).max(press_t(BAT_I)).max(press_t(DEV_I)) * 0.07, sc(8)); }
+    if has_grp { wash(dc, grp, tg * 0.1 + press_t(WIFI_I).max(press_t(VOL_I)).max(press_t(BAT_I)).max(press_t(DEV_I)) * 0.07, highlight_corner(sc(8))); }
     SelectObject(dc, f_small);
     if st.lang > 0 { paint_language(dc, cell(tb.left, st.lang), mix(ink, pal().dim, 0.3)); }
     if net_slot() > 0 { net_icon(dc, tb.left + st.wifi.0, mid, st.wifi.1, f_glyph); }
@@ -202,7 +202,7 @@ pub(crate) unsafe fn paint(dc: HDC, cr: RECT, fonts: [HFONT; 4]) {
     if bw > 0 {
         let b = cell(bell_x(&l), bw);
         let count = NOTES.get();
-        wash(dc, b, lit(BELL, hot == BELL), sc(8));
+        wash(dc, b, lit(BELL, hot == BELL), highlight_corner(sc(8)));
         SelectObject(dc, f_glyph);
         let gl = RECT { right: if count > 0 { b.left + sc(30) } else { b.right }, ..b };
         text(dc, if quiet::on() { "\u{E7ED}" } else { "\u{EA8F}" }, gl, if count > 0 { mark } else { mix(mark, pal().dim, 0.5) }, DT_CENTER);
@@ -221,7 +221,7 @@ pub(crate) unsafe fn paint(dc: HDC, cr: RECT, fonts: [HFONT; 4]) {
         return winrust_common::dwrite::finish_text_frame();
     }
     let cb = cell(l.clock.0, l.clock.1 - l.clock.0);
-    wash(dc, cb, lit(CLOCK, hot == CLOCK || fly::is_open(fly::Kind::Cal) && !fly::month_only()), sc(8));
+    wash(dc, cb, lit(CLOCK, hot == CLOCK || fly::is_open(fly::Kind::Cal) && !fly::month_only()), highlight_corner(sc(8)));
     SelectObject(dc, f_txt);
     text(dc, &clock_line(), cb, ink, DT_CENTER);
     winrust_common::dwrite::finish_text_frame();

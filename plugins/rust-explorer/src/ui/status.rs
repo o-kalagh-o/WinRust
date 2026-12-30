@@ -36,7 +36,7 @@ pub unsafe fn paint_status(h: HWND) {
     }
     let mode = glass::material();
     if bottom > top {
-        let _tone = winrust_common::style::frost::paint(mode);
+        let _tone = winrust_common::style::frost::paint_for(mode, winrust_common::style::frost::Surface::Explorer);
         let right = nw + sc(LIST_MARGIN);
         fill(dc, rc(nw, top, right, bottom), listbg(), 0);
         let list = ST.with(|c| c.try_borrow().ok().map_or(ptr::null_mut(), |s| s.list));

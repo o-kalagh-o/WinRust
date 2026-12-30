@@ -143,14 +143,14 @@ unsafe fn paint_horiz(hwnd: HWND, dc: HDC, cr: RECT, fonts: [HFONT; 4]) {
             let left = side.tray_x(cr.right, k);
             RECT { left, top, right: left + side.cell, bottom: bot }
         };
-        glow(dc, CHEV, hot == CHEV, cell(0), pal().bg, tray::hover::color(), sc(8));
+        glow(dc, CHEV, hot == CHEV, cell(0), pal().bg, tray::hover::color(), highlight_rad(sc(8)));
         text(dc, if at_top() { "⌄" } else { "⌃" }, cell(0), pal().dim, DT_CENTER);
         let size = sc(crate::tray::tray_px());
         TAPPS.with_borrow(|t| {
             for (k, &i) in kept.iter().enumerate() {
                 let Some(app) = t.get(i) else { continue };
                 if hot == TAPP + k as i32 {
-                    fill(dc, cell(k + 1), tray::hover::color(), sc(8));
+                    fill(dc, cell(k + 1), tray::hover::color(), highlight_rad(sc(8)));
                 }
                 let bounds = tray_icon_bounds(cr, &side, k, size);
                 icon_contrast::draw_tray(dc, bounds.left, bounds.top, app.icon, size);
@@ -161,7 +161,7 @@ unsafe fn paint_horiz(hwnd: HWND, dc: HDC, cr: RECT, fonts: [HFONT; 4]) {
 
     if side.clock {
         let cb = RECT { left: cr.right - side.clock_w, top, right: cr.right - sc(6), bottom: bot };
-        glow(dc, CLOCK, hot == CLOCK, cb, pal().bg, tray::hover::color(), sc(8));
+        glow(dc, CLOCK, hot == CLOCK, cb, pal().bg, tray::hover::color(), highlight_rad(sc(8)));
         let (tm, dt) = clock_texts();
         SelectObject(dc, f_bold);
         text(dc, &tm, RECT { bottom: if dt.is_empty() { cb.bottom } else { mid + sc(1) }, ..cb }, pal().text, DT_CENTER);

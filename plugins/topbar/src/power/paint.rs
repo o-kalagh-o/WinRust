@@ -11,10 +11,10 @@ pub(crate) unsafe fn paint_power(dc: HDC, l: &Layout, hot: i32, f_glyph: HFONT, 
         if style().glass() {
             // the Oxid bar is glass: a solid pill hides the blur, so use the same soft hover wash as the other dock buttons (#1074)
             let lit = hv(k, hot == k) * 0.1 + press_t(k) * 0.07;
-            crate::mac::wash(dc, rc, lit, sc(8));
+            crate::mac::wash(dc, rc, lit, highlight_corner(sc(8)));
         } else {
             // No resting pill: every other bar button stays clear at rest, so translucent bars never show an opaque backdrop or dark AA corners (#2637).
-            glow(dc, k, hot == k, rc, pal().bg, mix(pal().hover, pal().accent, 0.35), sc(8));
+            glow(dc, k, hot == k, rc, pal().bg, mix(pal().hover, pal().accent, 0.35), highlight_rad(sc(8)));
         }
         text(dc, match k { POW_R => "\u{E777}", POW_S => "\u{E7E8}", POW_H => hibernate_glyph(), _ => "\u{E765}" }, rc, icon_ink(), DT_CENTER);
     }
@@ -119,7 +119,7 @@ pub(crate) unsafe fn paint_lead(dc: HDC, l: &Layout, hot: i32, f_glyph: HFONT, c
         // Windows 7 tools dropdown: one chevron next to Start, turned over while its strip is open.
         let rc = cell(at, l.bw);
         let open = fly::is_open(fly::Kind::Tools);
-        glow(dc, TOOLS, hot == TOOLS || open, rc, mix(pal().bg, pal().hover, 0.5), pal().hover, sc(8));
+        glow(dc, TOOLS, hot == TOOLS || open, rc, mix(pal().bg, pal().hover, 0.5), pal().hover, highlight_rad(sc(8)));
         let turn = hv(900_001, open);
         let deg = if at_top() { 180.0 } else { 0.0 } + 180.0 * turn;
         let ink = mix(mix(pal().dim, icon_ink(), 0.6), pal().accent, turn);
@@ -131,12 +131,12 @@ pub(crate) unsafe fn paint_lead(dc: HDC, l: &Layout, hot: i32, f_glyph: HFONT, c
         let slots = lead_keys().iter().filter(|&&x| x == k).count() as i32;
         if slots > 1 {
             let rc = cell(at, slots * (l.bw + l.gap) - l.gap);
-            glow(dc, k, hot == k, rc, mix(pal().bg, pal().hover, 0.7), pal().hover, sc(16));
+            glow(dc, k, hot == k, rc, mix(pal().bg, pal().hover, 0.7), pal().hover, highlight_rad(sc(16)));
             search_field(dc, rc, f_glyph);
             continue;
         }
         let rc = cell(at, len);
-        glow(dc, k, hot == k, rc, pal().bg, pal().hover, sc(8));
+            glow(dc, k, hot == k, rc, pal().bg, pal().hover, highlight_rad(sc(8)));
         lead_icon(dc, glyph, rc, hot == k, f_glyph);
     }
 }
