@@ -169,6 +169,7 @@ pub(crate) unsafe fn sync() {
             let b = real_bar(m);
             let (px, py) = if crate::mac_dock() { dock_anim::sync_home(w, b, m[3], IsWindowVisible(w) != 0) } else { (b[0], b[1]) };
             SetWindowPos(w, HWND_TOPMOST, px, py, b[2] - b[0], b[3] - b[1], SWP_NOACTIVATE);
+            crate::paint::native::corners(w, false);
             set_work_area(rect(tray::appbar::work_for(m, work_edge(m, strip(m, b, edge), edge))));
             InvalidateRect(w, null(), 0);
         }

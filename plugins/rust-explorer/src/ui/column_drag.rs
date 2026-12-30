@@ -78,8 +78,10 @@ unsafe fn paint(h: HWND) -> bool {
     let wdc = BeginPaint(h, &mut ps);
     let dc = PICTURE.with(|p| p.get(wdc, cr.right, cr.bottom));
     if !dc.is_null() {
+        let mode = glass::for_window(h);
+        let _tone = glass::begin(dc, cr, mode);
         DefSubclassProc(h, WM_PRINTCLIENT, dc as usize, PRF_CLIENT as isize);
-        PICTURE.with(|p| p.show(wdc, &cr));
+        glass::show(wdc, dc, cr, mode);
     }
     EndPaint(h, &ps);
     if dc.is_null() { InvalidateRect(h, ptr::null(), 0); } // no memory: the header paints itself

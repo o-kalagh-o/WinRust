@@ -107,7 +107,7 @@ pub(crate) unsafe fn paint_chrome(hwnd: HWND) {
     let dc = FRAME.with(|f| f.get(wdc, cr.right, cr.bottom));
     if dc.is_null() { EndPaint(hwnd, &ps); return; }
     BUSY.set(false);
-    let mode = glass::material(true);
+    let mode = glass::material();
     let _tone = glass::begin(dc, cr, mode);
     SetBkMode(dc, TRANSPARENT as i32);
     let l = layout(cr.right, labels.len());

@@ -224,7 +224,6 @@ pub unsafe extern "system" fn proc(h: HWND, m: u32, wp: WPARAM, lp: LPARAM) -> L
         }
         WM_COMMAND if (wp >> 16) == 0x0100 || (wp >> 16) == 0x0200 => {
             // edit got / lost focus: shown only while typing (the path parts otherwise), outline colour
-            glass::editing(h, (wp >> 16) == 0x0100);
             ShowWindow(lp as HWND, if (wp >> 16) == 0x0100 { SW_SHOW } else { SW_HIDE });
             if (wp >> 16) == 0x0200 {
                 set_asking(false); // left without a search: the box is an address again

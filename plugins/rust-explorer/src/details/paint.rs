@@ -60,10 +60,8 @@ pub(super) unsafe fn paint(h: HWND) {
     let dc = FRAME.with(|f| f.get(wdc, cr.right, cr.bottom));
     if dc.is_null() { EndPaint(h, &ps); return; }
     ui::frame_begin();
-    let bg = CreateSolidBrush(pal().bg);
-    FillRect(dc, &cr, bg);
-    DeleteObject(bg);
-    winrust_common::style::backdrop(dc, cr, sc(100) as f32 / 100.0);
+    let mode = ui::glass::for_window(h);
+    let _tone = ui::glass::begin(dc, cr, mode);
     SetBkMode(dc, TRANSPARENT as i32);
     // hairline between list and pane: thicker and lit in the accent while the grip is hovered or dragged (like the nav splitter)
     let grip = ui::hover_amt(GRIP_KEY, GRIP_HOT.get() || dragging());
@@ -164,7 +162,7 @@ pub(super) unsafe fn paint(h: HWND) {
     ui::text(dc, properties_label(), btn, if info.can_props { pal().text } else { ui::off() }, DT_CENTER);
     drop(layout);
 
-    FRAME.with(|f| f.show(wdc, &cr));
+    ui::glass::show(wdc, dc, cr, mode);
     ui::frame_end(h);
     EndPaint(h, &ps);
 }

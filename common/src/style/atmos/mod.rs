@@ -112,8 +112,11 @@ fn slot() -> &'static AtomicU32 {
 }
 pub fn config() -> Config { Config::unpack(slot().load(Relaxed)) }
 pub fn current() -> Option<&'static Theme> {
+    for_style(super::style())
+}
+pub(super) fn for_style(s: Style) -> Option<&'static Theme> {
+    if s != Style::Normal { return None; }
     let id = config().preset.checked_sub(1)?;
-    if super::style() != Style::Normal { return None; }
     THEMES.get(id as usize)
 }
 pub(super) fn reload() { slot().store(read().pack(), Relaxed); }

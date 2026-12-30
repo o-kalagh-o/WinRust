@@ -266,7 +266,7 @@ pub(crate) unsafe fn relook(moved: bool) {
     if moved {
         fs_update(bar); bar_anim(bar);
     }
-    crate::system_theme::sync(); apply_opacity(bar); crate::island::update();
+    crate::system_theme::sync(); crate::island::update();
     InvalidateRect(bar, null(), 0);
 }
 

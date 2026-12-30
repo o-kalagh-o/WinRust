@@ -11,7 +11,7 @@ fn tone(light: bool) -> &'static str {
 }
 
 const OPACITY: [u8; 15] = [20, 25, 30, 35, 40, 45, 50, 55, 60, 65, 70, 75, 80, 85, 90];
-const TINT: [u8; 6] = [5, 10, 15, 18, 20, 25];
+const TINT: [u8; 9] = [5, 10, 15, 18, 20, 25, 30, 40, frost::MAX_STRENGTH];
 use Appearance::*;
 
 // Preserve the original fine steps and all previous selections, then offer
@@ -155,6 +155,8 @@ mod tests {
         assert_eq!(Opacity.glass_change(c, Some(14)).unwrap().opacity, 90);
         assert!(Opacity.glass_change(c, Some(15)).is_none());
         assert_eq!(Strength.glass_change(c, Some(3)), Some(c));
+        assert_eq!(Strength.glass_change(c, Some(8)).unwrap().strength, 50);
+        assert!(Strength.glass_change(c, Some(TINT.len())).is_none());
     }
 
     #[test]

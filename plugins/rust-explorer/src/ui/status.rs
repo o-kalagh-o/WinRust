@@ -34,7 +34,9 @@ pub unsafe fn paint_status(h: HWND) {
             nw = p.x.max(0);
         }
     }
+    let mode = glass::material();
     if bottom > top {
+        let _tone = winrust_common::style::frost::paint(mode);
         let right = nw + sc(LIST_MARGIN);
         fill(dc, rc(nw, top, right, bottom), listbg(), 0);
         let list = ST.with(|c| c.try_borrow().ok().map_or(ptr::null_mut(), |s| s.list));
@@ -43,7 +45,7 @@ pub unsafe fn paint_status(h: HWND) {
         if !hdr.is_null() && IsWindowVisible(hdr) != 0 && GetClientRect(hdr, &mut hr) != 0 && hr.bottom > 0 {
             let hg = rc(nw, top, right, (top + hr.bottom).min(bottom));
             fill(dc, hg, pal().bg, 0);
-            winrust_common::style::backdrop(dc, hg, sc(100) as f32 / 100.0);
+            if mode == winrust_common::style::frost::Material::Solid { winrust_common::style::backdrop(dc, hg, sc(100) as f32 / 100.0); }
         }
         // the drag box of a margin drag also covers the margin strip between the pane and the list
         if let Some(mr) = marquee_rect_for(list) {
@@ -51,11 +53,10 @@ pub unsafe fn paint_status(h: HWND) {
             MapWindowPoints(list, h, &mut m as *mut RECT as *mut POINT, 2);
             draw_marquee(dc, rc(nw, top, right, bottom), m);
         }
-        BitBlt(wdc, nw, top, right - nw, bottom - top, dc, nw, top, SRCCOPY);
+        glass::show(wdc, dc, rc(nw, top, right, bottom), mode);
     }
 
     let strip = rc(0, cr.bottom - sc(STATUS_H), cr.right, cr.bottom);
-    let mode = glass::material(false);
     let _tone = glass::begin(dc, strip, mode);
     fill(dc, rc(0, strip.top, cr.right, strip.top + 1), pal().line, 0); // hairline above the status line
     let snap = ST.with(|c| {

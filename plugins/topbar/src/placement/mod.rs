@@ -72,15 +72,8 @@ pub(super) unsafe fn place(hwnd: HWND) {
     BAR_WORK.set((work.left, work.top, work.right, work.bottom));
     set_work_area(work);
     let (x, w) = bar_x_w();
-    // the dock has rounded corners, the other styles are a plain strip. DWM smooths them; a window region is a 1-bit mask
-    // and left a staircase (#349), so the pill is only for Windows 10, which has no DWM rounding.
-    // The glass style cuts its own corners into the picture (liquid.rs), so Windows must not round the window as well:
-    // its smaller rounding and the shadow that comes with it showed as a faint second outline around the dock's ends.
-    let corner: i32 = if mac() || (dock() && style().square()) { 1 } else if dock() { 2 } else { 0 }; // DWMWA_WINDOW_CORNER_PREFERENCE: square / round / default
-    let dwm = DwmSetWindowAttribute(hwnd, 33, &corner as *const i32 as _, 4) == 0;
     mac_glass(hwnd);
     liquid::aside(hwnd, mac_dock());
-    SetWindowRgn(hwnd, if bar_needs_rgn(dock(), mac(), style().square(), dwm) { CreateRoundRectRgn(0, 0, w + 1, bar_h() + 1, bar_h(), bar_h()) } else { null_mut() }, 1);
     if vert() {
         SetWindowPos(hwnd, HWND_TOPMOST, bar_x(), my, bar_h(), cy, SWP_NOACTIVATE | SWP_NOZORDER);
     } else {
@@ -88,6 +81,7 @@ pub(super) unsafe fn place(hwnd: HWND) {
         // a game switching into fullscreen causes) put it over the game and knocked that out of fullscreen, in a loop.
         SetWindowPos(hwnd, HWND_TOPMOST, x, bar_y(), w, bar_h(), SWP_NOACTIVATE | SWP_NOZORDER);
     }
+    crate::paint::native::corners(hwnd, dock());
     InvalidateRect(hwnd, null(), 0);
     second::sync();
     if old != mon || old_own != (own[0], own[1], own[2], own[3]) {
@@ -255,19 +249,12 @@ pub(crate) use fit::{clamp_rect, fit_normal, fit_restored, keep_maximized_clear_
 #[cfg(test)]
 pub(crate) use fit::{frame_overhang, maximized_rect, trim_reserved_edges};
 
-/// Whether the bar window needs a 1-bit Win10 region fallback for rounded corners (Oxid glass cuts its own per-pixel alpha corners).
-fn bar_needs_rgn(dock: bool, mac: bool, square: bool, dwm: bool) -> bool {
-    dock && !mac && !square && !dwm
-}
-
 #[cfg(test)]
 #[test]
 fn negative_monitor_coordinates_are_not_an_empty_reservation() {
     assert!(cached_work((-1920, 40, 0, 1080)).is_some());
     assert!(cached_work((-1, -1, -1, -1)).is_none());
-    assert!(!bar_needs_rgn(true, true, false, false)); // Oxid glass never clips via SetWindowRgn on Win10
-    assert!(bar_needs_rgn(true, false, false, false)); // non-glass floating dock on Win10 still uses region fallback
-    assert!(!bar_needs_rgn(true, false, false, true)); // Win11 uses DWM corner preference
+
 }
 
 #[cfg(test)]

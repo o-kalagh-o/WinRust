@@ -60,10 +60,19 @@ pub fn pal() -> &'static Pal {
 }
 
 pub(super) fn theme_palette() -> &'static Pal {
-    if let Some(t) = super::atmos::current() { return &t.pal; }
-    let base = if style() == Style::Mac && mac_light() { &MAC_LIGHT } else { &PALS[ALL.iter().position(|&s| s == style()).unwrap_or(0)] };
-    let Some(o) = custom_colors() else { return base };
-    cached_palette(base, o)
+    resolve(style(), own::active().is_none())
+}
+
+/// Glass and drive meters follow the bar even when Explorer has its own theme.
+pub fn shared_accent() -> u32 {
+    resolve(super::bar_style(), true).accent
+}
+
+fn resolve(s: Style, shared: bool) -> &'static Pal {
+    if let Some(t) = super::atmos::for_style(s) { return &t.pal; }
+    let base = if s == Style::Mac && mac_light() { &MAC_LIGHT } else { &PALS[ALL.iter().position(|&v| v == s).unwrap_or(0)] };
+    if !shared { return base; }
+    shared_colors().map_or(base, |colors| cached_palette(base, colors))
 }
 
 pub(super) fn cached_palette(base: &'static Pal, o: [u32; 8]) -> &'static Pal {
@@ -130,6 +139,10 @@ pub(super) fn colors_text(c: &[u32; 8], sep: &str) -> String {
 /// The user's colours (one per `COLOR_NAMES`, u32::MAX = not set), None when none is set. Re-read once a second.
 pub fn custom_colors() -> Option<[u32; 8]> {
     if own::active().is_some() { return None; } // they were picked for the shared style
+    shared_colors()
+}
+
+fn shared_colors() -> Option<[u32; 8]> {
     if let Some(look) = windows_looks::active() {
         return look.colors.iter().any(|&v| v != u32::MAX).then_some(look.colors);
     }

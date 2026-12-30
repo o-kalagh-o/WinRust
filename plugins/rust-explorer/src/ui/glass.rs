@@ -3,58 +3,30 @@ use winrust_common::style::frost::{self, Material};
 
 thread_local! {
     static MATERIAL: Cell<Material> = const { Cell::new(Material::Solid) };
-    static MOVING: Cell<bool> = const { Cell::new(false) };
-    static EDITING: Cell<bool> = const { Cell::new(false) };
-    static MARGINS: Cell<[i32; 4]> = const { Cell::new([0; 4]) };
+    static OWNER: Cell<HWND> = const { Cell::new(ptr::null_mut()) };
     static SURFACE: RefCell<Surface> = const { RefCell::new(Surface::new()) };
 }
 
-fn margins(nav: i32, top: i32) -> [i32; 4] {
-    let (left, top) = if EDITING.get() { (0, 0) } else { (nav.max(0), top) };
-    [left, 0, top, sc(STATUS_H)]
-}
-
+// A left DWM margin also crosses the caption, toolbar and status strip.
+// Extend once over the whole window and use the stable drag material even at rest.
 pub(crate) unsafe fn sync(h: HWND) {
-    let mut cr = RECT::default();
-    GetClientRect(h, &mut cr);
-    let edges = margins(NAV_LAST_NW.get(), chrome_height(cr.right));
-    MARGINS.set(edges);
     let enabled = frost::config().explorer;
     if enabled || MATERIAL.get() != Material::Solid {
-        MATERIAL.set(frost::apply(h, enabled, MOVING.get(), edges));
+        let mode = frost::apply(h, enabled, true, [-1; 4]);
+        OWNER.set(if mode == Material::Solid { ptr::null_mut() } else { h });
+        MATERIAL.set(mode);
         RedrawWindow(h, ptr::null(), ptr::null_mut(), RDW_INVALIDATE | RDW_ALLCHILDREN | RDW_FRAME);
     }
 }
 
-pub(crate) unsafe fn moving(h: HWND, on: bool) {
-    MOVING.set(on);
-    sync(h);
+pub(crate) fn material() -> Material { MATERIAL.get() }
+
+pub(crate) unsafe fn for_window(h: HWND) -> Material {
+    let root = OWNER.get();
+    if !root.is_null() && GetAncestor(h, GA_ROOT) == root { material() } else { Material::Solid }
 }
 
-pub(super) unsafe fn layout(nav: HWND, width: i32, top: i32) {
-    if MATERIAL.get() == Material::Solid || nav.is_null() { return; }
-    let edges = margins(width, top);
-    if MARGINS.replace(edges) != edges {
-        frost::extend(GetParent(nav), edges);
-    }
-}
-
-pub(super) unsafe fn editing(chrome: HWND, on: bool) {
-    EDITING.set(on);
-    if MATERIAL.get() != Material::Solid {
-        let mut cr = RECT::default();
-        GetClientRect(chrome, &mut cr);
-        let nav = NAVWND.get() as HWND;
-        layout(nav, NAV_LAST_NW.get(), cr.bottom);
-        if !nav.is_null() { InvalidateRect(nav, ptr::null(), 0); }
-    }
-}
-
-pub(super) fn material(chrome: bool) -> Material {
-    if chrome && EDITING.get() { Material::Solid } else { MATERIAL.get() }
-}
-
-pub(super) unsafe fn begin(dc: HDC, r: RECT, mode: Material) -> frost::Paint {
+pub(crate) unsafe fn begin(dc: HDC, r: RECT, mode: Material) -> frost::Paint {
     let scope = frost::paint(mode);
     fill_rect_solid(dc, &r, pal().bg);
     if mode == Material::Solid { winrust_common::style::backdrop(dc, r, sc(100) as f32 / 100.0); }
@@ -115,7 +87,11 @@ impl Drop for Surface {
     }
 }
 
-pub(super) unsafe fn show(wdc: HDC, dc: HDC, r: RECT, mode: Material) {
+pub(crate) unsafe fn show(wdc: HDC, dc: HDC, r: RECT, mode: Material) {
+    let mut clipped = RECT::default();
+    let r = if GetClipBox(wdc, &mut clipped) == 0 { r } else {
+        rc(r.left.max(clipped.left), r.top.max(clipped.top), r.right.min(clipped.right), r.bottom.min(clipped.bottom))
+    };
     let (w, h) = (r.right - r.left, r.bottom - r.top);
     if w <= 0 || h <= 0 { return; }
     let drawn = mode != Material::Solid && SURFACE.with_borrow_mut(|s| {
@@ -130,6 +106,61 @@ pub(super) unsafe fn show(wdc: HDC, dc: HDC, r: RECT, mode: Material) {
     if !drawn { BitBlt(wdc, r.left, r.top, w, h, dc, r.left, r.top, SRCCOPY); }
 }
 
+// The list owns its scrolling and hit testing. Print the dirty rows into the same
+// alpha pass as the toolbar, excluding native child windows with their own paint.
+pub(super) unsafe fn paint_list(list: HWND) -> bool {
+    let mode = for_window(list);
+    if mode == Material::Solid || overlays::in_layout(list) { return false; }
+    thread_local! { static LIST: winrust_common::backbuf::BackBuffer = const { winrust_common::backbuf::BackBuffer::new() }; }
+    let mut bounds = RECT::default();
+    GetClientRect(list, &mut bounds);
+    if bounds.right <= 0 || bounds.bottom <= 0 { return false; }
+    let screen = GetDC(list);
+    if screen.is_null() { return false; }
+    let dc = LIST.with(|b| b.get(screen, bounds.right, bounds.bottom));
+    ReleaseDC(list, screen);
+    if dc.is_null() { return false; }
+    let mut ps = PAINTSTRUCT::default();
+    let wdc = BeginPaint(list, &mut ps);
+    let r = ps.rcPaint;
+    if r.right > r.left && r.bottom > r.top {
+        let saved = SaveDC(dc);
+        IntersectClipRect(dc, r.left, r.top, r.right, r.bottom);
+        let _tone = begin(dc, r, mode);
+        DefSubclassProc(list, WM_PRINTCLIENT, dc as usize, (PRF_CLIENT | PRF_ERASEBKGND) as isize);
+        RestoreDC(dc, saved);
+        for msg in [LVM_GETHEADER, LVM_GETEDITCONTROL] {
+            let child = SendMessageW(list, msg, 0, 0) as HWND;
+            let mut rect = RECT::default();
+            if !child.is_null() && IsWindowVisible(child) != 0 && GetWindowRect(child, &mut rect) != 0 {
+                MapWindowPoints(ptr::null_mut(), list, &mut rect as *mut RECT as *mut POINT, 2);
+                ExcludeClipRect(wdc, rect.left, rect.top, rect.right, rect.bottom);
+            }
+        }
+        show(wdc, dc, r, mode);
+    }
+    EndPaint(list, &ps);
+    true
+}
+
+// Native EDIT paints its own caret and selection. Restore alpha without touching RGB.
+pub(crate) unsafe fn opaque_edit(h: HWND) {
+    if for_window(h) == Material::Solid { return; }
+    let mut r = RECT::default();
+    if GetClientRect(h, &mut r) == 0 || r.right <= 0 || r.bottom <= 0 { return; }
+    let dc = GetDC(h);
+    if dc.is_null() { return; }
+    let mut info = BITMAPINFO::default();
+    info.bmiHeader.biSize = size_of::<BITMAPINFOHEADER>() as u32;
+    info.bmiHeader.biWidth = 1;
+    info.bmiHeader.biHeight = 1;
+    info.bmiHeader.biPlanes = 1;
+    info.bmiHeader.biBitCount = 32;
+    let mask = 0xff00_0000u32;
+    StretchDIBits(dc, 0, 0, r.right, r.bottom, 0, 0, 1, 1, &mask as *const u32 as _, &info, DIB_RGB_COLORS, SRCPAINT);
+    ReleaseDC(h, dc);
+}
+
 #[cfg(test)]
 mod tests {
     use super::composite;
@@ -139,6 +170,9 @@ mod tests {
         let mut row = [0x123456, 0, 0xffffff, 0x80402010];
         composite(&mut row, 0x563412, 0);
         assert_eq!(row, [0, 0xff000000, 0xffffffff, 0xff402010]);
+        let mut glass = [0xff123456, 0x123456, 0x00010203];
+        composite(&mut glass, 0x563412, 128);
+        assert_eq!(glass, [0x80091a2b, 0x80091a2b, 0xff010203]);
         let mut blur = [0x804020];
         composite(&mut blur, 0x204080, 128);
         assert_eq!(blur, [0x80402010]);

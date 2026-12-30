@@ -54,12 +54,16 @@ pub(crate) unsafe fn leave(list: HWND) {
     ImageList_Destroy(il as _);
 }
 
+fn meter_color(used: f32, accent: u32) -> u32 {
+    if used > 0.9 { winrust_common::style::BAD } else { accent }
+}
+
 /// The usage bar of a drive like Windows' "This PC": accent, red once the drive is more than 90 % full.
 pub(crate) unsafe fn usage_bar(dc: HDC, bar: RECT, back: u32, (free, total): (u64, u64)) {
     let (h, used) = (bar.bottom - bar.top, 1.0 - free as f32 / total as f32);
     fill(dc, bar, mix(back, pal().text, 0.12), h);
     let w = ((bar.right - bar.left) as f32 * used) as i32;
-    fill(dc, rc(bar.left, bar.top, bar.left + w.max(h), bar.bottom), if used > 0.9 { winrust_common::style::BAD } else { pal().accent }, h);
+    fill(dc, rc(bar.left, bar.top, bar.left + w.max(h), bar.bottom), meter_color(used, winrust_common::style::shared_accent()), h);
 }
 
 /// "56 GB free of 238 GB"
@@ -145,6 +149,14 @@ unsafe fn draw_icon(dc: HDC, idx: i32, x: i32, y: i32, px: i32) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn normal_meter_uses_the_shared_accent_and_low_space_stays_red() {
+        let green = winrust_common::style::rgb(35, 180, 60);
+        assert_eq!(meter_color(0.5, green), green);
+        assert_eq!(meter_color(0.9, green), green);
+        assert_eq!(meter_color(0.91, green), winrust_common::style::BAD);
+    }
 
     #[test]
     fn every_view_size_has_a_tile_that_holds_its_icon_and_text() {
