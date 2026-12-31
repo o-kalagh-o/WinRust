@@ -2,6 +2,9 @@
 //! sign-in; the desktop makes it again when the wallpaper changes while it runs (#188).
 use std::{path::{Path, PathBuf}, ptr, time::SystemTime};
 
+mod screens;
+pub use screens::{clear_screens, screens, set_everywhere, set_screen};
+
 fn wide(s: &str) -> Vec<u16> {
     s.encode_utf16().chain([0]).collect()
 }
@@ -34,11 +37,23 @@ fn value() -> Option<String> {
     Some(String::from_utf16_lossy(&buf)).filter(|s| !s.trim().is_empty())
 }
 
-/// The picture to show: the WallPaper value, else Explorer's own decoded copy (Spotlight, slideshow and a moved or deleted
-/// source still leave it). None = a solid colour.
+/// Whether Windows is set to a solid colour (`BackgroundType` 1): there is no picture, and Explorer's cached
+/// TranscodedWallpaper or a leftover WallPaper path must not come back.
+pub fn solid_color() -> bool {
+    crate::reg::get_dword(BACKGROUND, "BackgroundType") == Some(1)
+}
+
+/// The picture to show: None when Windows is in solid-colour mode, else the WallPaper value, else Explorer's own
+/// decoded copy (Spotlight, slideshow and a moved or deleted source still leave it).
+fn pick_source(value: Option<PathBuf>, transcoded: Option<PathBuf>, solid: bool, exists: impl Fn(&Path) -> bool) -> Option<PathBuf> {
+    if solid { return None; }
+    if let Some(p) = value.filter(|p| exists(p)) { return Some(p); }
+    transcoded.filter(|p| exists(p))
+}
+
 fn source() -> Option<PathBuf> {
     let transcoded = std::env::var_os("APPDATA").map(|a| PathBuf::from(a).join(r"Microsoft\Windows\Themes\TranscodedWallpaper"));
-    value().map(PathBuf::from).into_iter().chain(transcoded).find(|p| p.is_file())
+    pick_source(value().map(PathBuf::from), transcoded, solid_color(), |p| p.is_file())
 }
 
 fn copy_path() -> Option<PathBuf> {
@@ -126,11 +141,10 @@ pub fn set_fit(fit: Fit) -> bool {
 
 /// Tells Windows (when Explorer is the shell) and `rust-explorer` (when it is the desktop) to re-apply the wallpaper fit.
 fn notify_fit_change() {
-    if let Some(p) = value().filter(|p| Path::new(p).is_file()) {
-        if set(&p) {
+    if let Some(p) = value().filter(|p| Path::new(p).is_file())
+        && set(&p) {
             return;
         }
-    }
     // No regular WallPaper file (e.g. per-monitor overrides or transcoded fallback) or SPI failed:
     // broadcast WM_SETTINGCHANGE(SPI_SETDESKWALLPAPER) on a worker thread so rust-explorer reloads immediately.
     std::thread::spawn(|| {
@@ -143,11 +157,14 @@ fn notify_fit_change() {
 /// Sets the Windows desktop wallpaper to the given image file (any format GDI+ decodes).
 pub fn set(path: &str) -> bool {
     use windows_sys::Win32::UI::WindowsAndMessaging::{SPI_SETDESKWALLPAPER, SPIF_SENDCHANGE, SPIF_UPDATEINIFILE, SystemParametersInfoW};
+    let was_solid = !path.is_empty() && solid_color();
+    if was_solid { crate::reg::set_dword(BACKGROUND, "BackgroundType", 0); }
     let w = wide(path);
     let ok = unsafe { SystemParametersInfoW(SPI_SETDESKWALLPAPER, 0, w.as_ptr() as *mut _, SPIF_UPDATEINIFILE | SPIF_SENDCHANGE) != 0 };
     if ok {
         crate::style::wallpaper_accent::refresh();
     }
+    if !ok && was_solid { crate::reg::set_dword(BACKGROUND, "BackgroundType", 1); }
     ok
 }
 
@@ -182,9 +199,9 @@ pub fn slideshow() -> bool {
     crate::reg::get_dword(BACKGROUND, "BackgroundType") == Some(2)
 }
 
-/// The user chose one picture: the slideshow must not replace it at its next turn (#1934).
+/// The user chose one picture: leave slideshow or solid-colour mode so the picture is shown (#1934, #4693).
 pub fn end_slideshow() {
-    if slideshow() { crate::reg::set_dword(BACKGROUND, "BackgroundType", 0); }
+    if slideshow() || solid_color() { crate::reg::set_dword(BACKGROUND, "BackgroundType", 0); }
 }
 
 /// What the desktop shows: the common picture, then each screen's own, with the time each file was written.
@@ -201,44 +218,6 @@ pub fn stamps() -> Stamps {
 pub fn screen_stamp(key: &str) -> (Option<PathBuf>, Option<SystemTime>) {
     let own = screens().into_iter().find(|(k, p)| k.eq_ignore_ascii_case(key) && p.is_file());
     own.map_or_else(stamp, |(_, p)| { let time = modified(&p); (Some(p), time) })
-}
-
-/// The screens with a picture of their own: `monitor key<TAB>file`, one per line.
-fn screens_file() -> Option<PathBuf> {
-    std::env::var_os("APPDATA").map(|a| PathBuf::from(a).join(r"WinRust\wallpaper-screens.txt"))
-}
-
-fn parse_screens(s: &str) -> Vec<(String, PathBuf)> {
-    s.lines().filter_map(|l| l.split_once('\t')).filter(|(k, p)| !k.is_empty() && !p.is_empty()).map(|(k, p)| (k.to_owned(), PathBuf::from(p))).collect()
-}
-
-/// `list` with the picture `p` for the screen `key` (device paths do not keep their case the same everywhere).
-fn with_screen(mut list: Vec<(String, PathBuf)>, key: &str, p: &Path) -> Vec<(String, PathBuf)> {
-    list.retain(|(k, _)| !k.eq_ignore_ascii_case(key));
-    list.push((key.to_owned(), p.to_owned()));
-    list
-}
-
-pub fn screens() -> Vec<(String, PathBuf)> {
-    screens_file().and_then(|f| std::fs::read_to_string(f).ok()).map(|s| parse_screens(&s)).unwrap_or_default()
-}
-
-/// Gives the screen `key` a picture of its own; the other screens keep theirs.
-pub fn set_screen(key: &str, p: &Path) -> std::io::Result<()> {
-    let f = screens_file().ok_or(std::io::ErrorKind::NotFound)?;
-    std::fs::create_dir_all(f.parent().unwrap_or(&f))?;
-    let list = with_screen(screens(), key, p);
-    std::fs::write(f, list.iter().map(|(k, p)| format!("{k}\t{}\n", p.display())).collect::<String>())?;
-    end_slideshow();
-    Ok(())
-}
-
-/// Every screen shows the common picture again.
-pub fn clear_screens() -> std::io::Result<()> {
-    match screens_file().map(std::fs::remove_file) {
-        Some(Err(e)) if e.kind() != std::io::ErrorKind::NotFound => Err(e),
-        _ => Ok(()),
-    }
 }
 
 /// The picture file as an HBITMAP the caller deletes. 0 = missing, or not a picture GDI+ reads.
@@ -276,7 +255,13 @@ fn replace_file(tmp: &Path, dst: &Path) -> bool {
 /// older image before restart is never skipped (#108, #111, #3771).
 pub fn bmp(changed: bool) -> Option<PathBuf> {
     static SEQ: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
-    let (src, dst) = (source()?, copy_path()?);
+    let dst = copy_path()?;
+    let Some(src) = source() else {
+        // a solid colour (or no picture): drop the old BMP so the desktop paints the colour instead of the last picture
+        let _ = std::fs::remove_file(&dst);
+        let _ = std::fs::remove_file(dst.with_extension("src"));
+        return None;
+    };
     let src_s = src.to_string_lossy();
     // the system wallpaper may be our own copy (rs-shell sets it): removing it here would delete the source
     if src_s.eq_ignore_ascii_case(&dst.to_string_lossy()) { return Some(src); }
@@ -328,12 +313,21 @@ mod tests {
     }
 
     #[test]
-    fn a_screen_keeps_one_picture_of_its_own() {
+    fn a_solid_color_desktop_does_not_fall_back_to_the_last_picture() {
         use std::path::{Path, PathBuf};
-        let list = super::parse_screens("A\tC:\\a b.png\r\nbroken line\n\tC:\\x.png\nB\tC:\\b.jpg\n");
-        assert_eq!(list, [("A".to_owned(), PathBuf::from(r"C:\a b.png")), ("B".to_owned(), PathBuf::from(r"C:\b.jpg"))]);
-        let list = super::with_screen(list, "a", Path::new(r"C:\new.png"));
-        assert_eq!(list, [("B".to_owned(), PathBuf::from(r"C:\b.jpg")), ("a".to_owned(), PathBuf::from(r"C:\new.png"))]);
+        use super::pick_source;
+        let transcoded = Some(PathBuf::from(r"C:\Users\u\AppData\Roaming\Microsoft\Windows\Themes\TranscodedWallpaper"));
+        let picture = Some(PathBuf::from(r"C:\Walls\dark.bmp"));
+        let any = |_: &Path| true;
+        assert_eq!(pick_source(None, transcoded.clone(), true, any), None); // BackgroundType 1: solid colour, not the cached old picture
+        assert_eq!(pick_source(None, transcoded.clone(), false, any), transcoded); // Spotlight or slideshow may use the cached copy
+        assert_eq!(pick_source(picture.clone(), transcoded.clone(), true, any), None); // BackgroundType 1 wins over a stale WallPaper path (#4693)
+        assert_eq!(pick_source(picture.clone(), transcoded.clone(), false, any), picture); // picture mode uses WallPaper
+        let only_transcoded = |p: &Path| p == Path::new(r"C:\trans");
+        let gone = Some(PathBuf::from(r"C:\gone.jpg"));
+        let cached = Some(PathBuf::from(r"C:\trans"));
+        assert_eq!(pick_source(gone.clone(), cached.clone(), false, only_transcoded), cached);
+        assert_eq!(pick_source(gone, cached, true, only_transcoded), None);
     }
 
     #[test]

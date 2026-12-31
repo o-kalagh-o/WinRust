@@ -1,26 +1,32 @@
 use super::*;
+use super::alt_tab::out_of_sight;
 use super::winfilter::{hidden_app_score, is_helper_window, is_tray_main_window, too_small, visible_listable, WinFacts};
 use winrust_common::window_list::{is_proxy_owner, OwnerFacts};
 
 pub(crate) unsafe fn exe_of(h: HWND) -> String {
     let mut pid = 0u32;
     GetWindowThreadProcessId(h, &mut pid);
-    if let Some(e) = EXE_CACHE.with_borrow(|c| c.get(&(h as usize)).filter(|(p, e)| *p == pid && !e.is_empty()).map(|(_, e)| e.clone())) {
+    cached_exe(h as usize, pid, || i18n::proc::exe_path(pid), |path| std::path::Path::new(path).is_file())
+}
+
+/// Use the same path for icons, previews and pin matching even if the updater renamed a running image.
+fn cached_exe(hwnd: usize, pid: u32, read: impl FnOnce() -> Option<String>, is_file: impl FnOnce(&str) -> bool) -> String {
+    if let Some(e) = EXE_CACHE.with_borrow(|c| c.get(&hwnd).filter(|(p, _)| *p == pid).map(|(_, e)| e.clone())) {
         return e;
     }
-    let p = OpenProcess(0x1000, 0, pid); // PROCESS_QUERY_LIMITED_INFORMATION
-    if p.is_null() {
-        return String::new();
+    let Some(image) = read().filter(|s| !s.is_empty()) else { return String::new() };
+    let mut exe = image.to_lowercase();
+    if let Some(target) = i18n::install::update_target_for_backup(&exe) {
+        // Between the two renames, use the window icon and retry on the next lookup.
+        // Asking the shell for the .old file would cache a valid, generic document icon.
+        if !is_file(target) { return String::new(); }
+        exe.truncate(target.len());
     }
-    let (mut b, mut n) = ([0u16; 520], 520u32);
-    let ok = QueryFullProcessImageNameW(p, 0, b.as_mut_ptr(), &mut n);
-    CloseHandle(p);
-    let exe = if ok == 0 { String::new() } else { String::from_utf16_lossy(&b[..n as usize]).to_lowercase() };
     EXE_CACHE.with_borrow_mut(|c| {
         if c.len() > 512 {
             c.clear(); // closed windows never leave on their own
         }
-        c.insert(h as usize, (pid, exe.clone()));
+        c.insert(hwnd, (pid, exe.clone()));
     });
     exe
 }
@@ -29,14 +35,7 @@ pub(crate) unsafe fn exe_of(h: HWND) -> String {
 pub(crate) unsafe fn exe_raw(h: HWND) -> String {
     let mut pid = 0u32;
     GetWindowThreadProcessId(h, &mut pid);
-    let p = OpenProcess(0x1000, 0, pid); // PROCESS_QUERY_LIMITED_INFORMATION
-    if p.is_null() {
-        return String::new();
-    }
-    let (mut b, mut n) = ([0u16; 520], 520u32);
-    let ok = QueryFullProcessImageNameW(p, 0, b.as_mut_ptr(), &mut n);
-    CloseHandle(p);
-    if ok == 0 { String::new() } else { String::from_utf16_lossy(&b[..n as usize]) }
+    i18n::proc::exe_path(pid).unwrap_or_default()
 }
 
 /// A window's class name. 128 UTF-16 units: the old 32-char buffer cut longer classes (Qt, Chromium, helpers) short.
@@ -97,9 +96,37 @@ unsafe fn owner_is_proxy(mut cur: HWND) -> bool {
     false
 }
 
+/// Non-blank title of `w`'s nearest same-process, non-tool, non-helper `GW_OWNER` ancestor (#4178).
+pub(crate) unsafe fn owner_title(w: HWND) -> Option<String> {
+    let mut pid = 0u32;
+    GetWindowThreadProcessId(w, &mut pid);
+    let mut cur = GetWindow(w, GW_OWNER);
+    for _ in 0..16 {
+        if cur.is_null() || cur == w { break; }
+        let mut opid = 0u32;
+        GetWindowThreadProcessId(cur, &mut opid);
+        if pid != 0 && opid == pid && winrust_common::window_list::app_style(GetWindowLongW(cur, GWL_EXSTYLE) as u32) {
+            let mut b = [0u16; 256];
+            let n = GetWindowTextW(cur, b.as_mut_ptr(), b.len() as i32).max(0) as usize;
+            let t = String::from_utf16_lossy(&b[..n.min(b.len())]);
+            if !t.trim().is_empty() && !is_helper_window(&window_class(cur), &t) { return Some(t); }
+        }
+        cur = GetWindow(cur, GW_OWNER);
+    }
+    None
+}
+
 pub(crate) unsafe extern "system" fn collect(h: HWND, lp: LPARAM) -> i32 {
+    if on_the_list(h, |_| false) {
+        (*(lp as *mut Vec<HWND>)).push(h);
+    }
+    1
+}
+
+/// Whether `h` is a window of an app; `elsewhere` says which cloaked ones to take because they are on another desktop.
+pub(super) unsafe fn on_the_list(h: HWND, elsewhere: impl FnOnce(HWND) -> bool) -> bool {
     if IsWindowVisible(h) == 0 {
-        return 1;
+        return false;
     }
     let ex = GetWindowLongW(h, GWL_EXSTYLE) as u32;
     let mut cloaked = 0u32; // UWP windows that are suspended / on another desktop are visible but cloaked
@@ -117,7 +144,7 @@ pub(crate) unsafe extern "system" fn collect(h: HWND, lp: LPARAM) -> i32 {
         style: GetWindowLongW(h, GWL_STYLE) as u32,
         owned: !owner.is_null(),
         owner_proxy,
-        cloaked: cloaked != 0,
+        cloaked: out_of_sight(cloaked, || elsewhere(h)),
         skipped: SKIP.with_borrow(|s| s.contains(&h)),
         iconic: IsIconic(h) != 0,
         width: 0,
@@ -125,15 +152,14 @@ pub(crate) unsafe extern "system" fn collect(h: HWND, lp: LPARAM) -> i32 {
         hung: false,
     };
     if !visible_listable(&facts) {
-        return 1;
+        return false;
     }
     let mut r: RECT = std::mem::zeroed();
-    if GetWindowRect(h, &mut r) != 0 && too_small(&WinFacts { width: r.right - r.left, height: r.bottom - r.top, ..facts }) {
-        return 1;
+    if GetWindowRect(h, &mut r) != 0 && too_small(&WinFacts { width: r.right - r.left, height: r.bottom - r.top, ..facts }) && !was_fullscreen(h) {
+        return false;
     }
     super::shown::note(h);
-    (*(lp as *mut Vec<HWND>)).push(h);
-    1
+    true
 }
 
 /// Shared with `winrust_common::desktop` (Win+D) so taskbar, Alt+Tab, and Show Desktop apply one rule.
@@ -269,4 +295,37 @@ pub(crate) unsafe fn read_link(lnk: &[u16], has_args: Option<&mut bool>, factory
 /// Target exe of a shortcut (lower-case), "" if it has none (e.g. Store apps).
 pub(crate) unsafe fn lnk_target(lnk: &[u16]) -> String {
     lnk_path(lnk).to_lowercase()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn renamed_windows_keep_the_installed_icon_path_and_pin() {
+        let pf = i18n::launch::program_files_dir();
+        for (pid, rel, suffix) in [
+            (1, r"rust-explorer\rust-explorer.exe", ".old"),
+            (2, r"rtaskmgr\rtaskmgr-win32.exe", ".OLD1798575847"),
+        ] {
+            let target = format!(r"{pf}\{rel}").to_lowercase();
+            let image = || Some(format!(r"{pf}\{rel}{suffix}"));
+            let exe = cached_exe(42, pid, image, |path| path == target);
+            assert_eq!(exe, target);
+            assert_eq!(cached_exe(42, pid, || panic!("cached image"), |_| panic!("cached target")), target);
+            assert_eq!(group_key(&exe, ""), group_key(&target, ""));
+            let pins = [(target.as_str(), (0, ""))];
+            assert_eq!(pinmatch::candidates(pins.into_iter(), &exe, ""), [(0, "")]);
+        }
+    }
+
+    #[test]
+    fn between_renames_retry_without_caching_the_document_icon_path() {
+        let target = format!(r"{}\rtaskmgr\rtaskmgr-win32.exe", i18n::launch::program_files_dir()).to_lowercase();
+        let image = || Some(format!("{target}.old"));
+        assert!(cached_exe(43, 1, image, |_| false).is_empty());
+        assert_eq!(cached_exe(43, 1, image, |_| true), target);
+        let other = || Some(r"C:\Other\App.exe.old".to_string());
+        assert_eq!(cached_exe(43, 2, other, |_| panic!("unrelated app")), r"c:\other\app.exe.old");
+    }
 }

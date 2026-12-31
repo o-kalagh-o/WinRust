@@ -44,7 +44,7 @@ fn a_sections_reset_covers_the_options_its_rows_set() {
     let reset = include_str!("reset.rs");
     // one section's arm of `reset_section`: from its number to the next one's
     let arm = |n: usize| reset.split(&format!("\n        {n} => ")).nth(1).unwrap().split(&format!("\n        {} => ", n + 1)).next().unwrap();
-    let missed: Vec<&str> = [(0, "FlatBar"), (2, "NavigationIconPx"), (3, "NoStartSearch"), (3, "StartWin7"), (3, "StartRecent"), (3, "HideStartPower"), (3, "NoBarHibernate"), (3, "NoDeviceBattery"), (4, "DragCancel"), (4, "NoEmoji"), (4, "NoVolKeys"), (4, "NoWinNum"), (4, "WheelVolIcon"), (4, "WheelBright"), (5, "IslandRest"), (6, "RecNoSound"), (2, "HideSlide"), (2, "StartLogo"), (3, "ClassicFlyouts"), (10, "CalClock"), (10, "CalNoReminders"), (10, "CalNoNotifs"), (5, "IslandOpacity")]
+    let missed: Vec<&str> = [(0, "FlatBar"), (0, "NoTrayLine"), (2, "NavigationIconPx"), (3, "NoStartSearch"), (3, "StartWin7"), (3, "StartRecent"), (3, "HideStartPower"), (3, "NoBarHibernate"), (3, "NoBatteryPct"), (3, "VramWidget"), (3, "NoDeviceBattery"), (4, "SkipEndConfirm"), (4, "DragCancel"), (4, "NoEmoji"), (4, "NoVolKeys"), (4, "NoWinNum"), (4, "IgnoreDoubleWin"), (4, "WheelVolIcon"), (4, "WheelBright"), (4, "NoAlwaysOnTopBorder"), (5, "IslandRest"), (6, "RecNoSound"), (2, "HideSlide"), (2, "StartLogo"), (3, "ClassicFlyouts"), (10, "CalClock"), (10, "CalNoReminders"), (10, "CalNoNotifs"), (5, "IslandSize"), (5, "IslandOpacity"), (6, "RecAutoCopy"), (6, "PrtScPrimary")]
         .into_iter()
         .filter(|&(s, o)| !arm(s).contains(&format!("Opt::{o}")))
         .map(|(_, o)| o)
@@ -123,6 +123,21 @@ fn the_search_answers_a_part_of_the_label_or_hint_and_ignores_blank_text() {
 }
 
 #[test]
+fn no_lang_toggle_matches_language_switcher_search_queries() {
+    let page = unsafe { rows(3) };
+    let row = page.iter().find(|r| r.label == "Раскладка клавиатуры (РУС, ENG…)").expect("no-lang toggle");
+    assert!(matches!(row.kind, Kind::Toggle(_)));
+    for q in ["переключатель языка", "языка ввода", "язык"] {
+        assert!(row_matches(&row.label, &row.hint, q), "row should match {q:?}");
+    }
+    let en_label = "Keyboard layout label (ENG, DEU…)";
+    let en_hint = "Show the input language switcher on the taskbar; Win+Space still switches languages when hidden";
+    for q in ["language", "language switcher", "input language"] {
+        assert!(row_matches(en_label, en_hint, q), "English row should match {q:?}");
+    }
+}
+
+#[test]
 fn every_section_has_a_title_and_rows() {
     assert_eq!(title(), "Настройки панели");
     for s in 0..sections().len() {
@@ -154,6 +169,22 @@ fn idle_dimming_controls_appear_in_theme_section() {
     let delay_row = page.iter().find(|r| r.label == "Затемнять после ухода курсора").expect("dim delay picker");
     let Kind::Choice(delays, _) = &delay_row.kind else { panic!("expected dim delay choices") };
     assert_eq!(delays, &["Сразу", "0.3 с", "0.6 с", "1.5 с", "3 с"]);
+}
+
+#[test]
+fn snip_toggle_label_follows_snip_shortcut() {
+    use i18n::shortcuts::{Action, MOD_CONTROL, MOD_SHIFT, NONE, Shortcut};
+    let shot = Action::BarScreenshot.default();
+    let snip = Action::BarSnip.default();
+    assert!(snip_toggle_label(snip, shot).contains("Win+Shift+S / PrtSc"));
+    assert!(snip_toggle_label(Shortcut::new(MOD_CONTROL | MOD_SHIFT, b'4' as u32), shot).contains("Ctrl+Shift+4 / PrtSc"));
+    assert!(snip_toggle_label(snip, Shortcut::new(MOD_CONTROL | MOD_SHIFT, b'P' as u32)).contains("Win+Shift+S / Ctrl+Shift+P"));
+    let snip_off = snip_toggle_label(NONE, shot);
+    assert!(!snip_off.contains("Win+Shift+S") && !snip_off.contains("none") && snip_off.contains("PrtSc"), "{snip_off}");
+    let shot_off = snip_toggle_label(snip, NONE);
+    assert!(shot_off.contains("Win+Shift+S") && !shot_off.contains("PrtSc") && !shot_off.contains("none"), "{shot_off}");
+    let both_off = snip_toggle_label(NONE, NONE);
+    assert!(!both_off.contains("Win+Shift+S") && !both_off.contains("PrtSc") && !both_off.contains("none"), "{both_off}");
 }
 
 #[test]
@@ -230,8 +261,18 @@ fn start_logo_option_and_choices_stay_consistent() {
     let page = unsafe { rows(2) };
     let row = page.iter().find(|r| r.label == "Логотип кнопки «Пуск»").expect("start logo picker");
     let Kind::Choice(values, selected) = &row.kind else { panic!("expected start logo choices") };
-    assert_eq!(values, &["Как в теме", "Windows 10", "Windows 11"]);
+    assert_eq!(values, &["Как в теме", "Windows 10", "Windows 11", "Свой…"]);
     assert!(selected.is_some());
+}
+
+#[test]
+fn combine_option_is_a_three_way_choice() {
+    assert_eq!(crate::OPTS[Opt::NeverCombine as usize].1, "topbar-never-combine.txt");
+    let page = unsafe { rows(3) };
+    let row = page.iter().find(|r| r.label == "Кнопки панели задач").expect("combine picker");
+    let Kind::Choice(values, selected) = &row.kind else { panic!("expected combine choices") };
+    assert_eq!(values, &["Объединить в одну кнопку", "Раздельно, с заголовками", "Раздельно, только значки"]);
+    assert!(selected.is_some_and(|i| i < values.len()));
 }
 
 #[test]
@@ -270,6 +311,23 @@ fn island_opacity_option_and_choices_stay_consistent() {
 }
 
 #[test]
+fn double_win_guard_uses_the_shared_option_and_hint() {
+    use i18n::startmenu;
+    assert_eq!(crate::OPTS[Opt::IgnoreDoubleWin as usize].1, startmenu::IGNORE_DOUBLE_WIN_FILE);
+    let page = unsafe { rows(4) };
+    let row = page.iter().find(|r| r.label == startmenu::ignore_double_win_label()).expect("double Win toggle");
+    assert!(matches!(row.kind, Kind::Toggle(_)));
+    assert_eq!(row.hint, startmenu::ignore_double_win_hint());
+}
+
+#[test]
+fn primary_display_capture_option_has_stable_filename_and_settings_row() {
+    assert_eq!(crate::OPTS[Opt::PrtScPrimary as usize].1, "topbar-prtsc-primary.txt");
+    let page = unsafe { rows(6) };
+    assert!(page.iter().any(|r| r.label == "PrtSc снимает только основной монитор" && matches!(r.kind, Kind::Toggle(_))));
+}
+
+#[test]
 fn wheel_brightness_option_has_stable_filename_and_settings_row() {
     assert_eq!(crate::OPTS[Opt::WheelBright as usize].1, "topbar-wheel-brightness.txt");
     for (i, &(o, _)) in crate::OPTS.iter().enumerate() {
@@ -278,4 +336,9 @@ fn wheel_brightness_option_has_stable_filename_and_settings_row() {
     let page = unsafe { rows(4) };
     let row = page.iter().find(|r| r.label == "Колесо на левой половине панели меняет яркость").expect("wheel brightness toggle");
     assert!(matches!(row.kind, Kind::Toggle(_)));
+}
+
+#[test]
+fn no_wheel_cycle_option_has_stable_filename() {
+    assert_eq!(crate::OPTS[Opt::NoWheelCycle as usize].1, "topbar-no-wheel-cycle.txt");
 }

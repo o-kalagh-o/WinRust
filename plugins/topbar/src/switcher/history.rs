@@ -29,7 +29,10 @@ fn listed<T: Copy + PartialEq>(w: T, wins: &[T], owner: impl FnOnce() -> Option<
 
 unsafe fn representative(w: HWND, wins: &[HWND]) -> Option<HWND> {
     if w.is_null() { return None; }
-    listed(w, wins, || (process(w) != std::process::id()).then(|| GetAncestor(w, GA_ROOTOWNER)))
+    listed(w, wins, || {
+        if process(w) == std::process::id() { return None; }
+        recent::card_for(w, wins)
+    })
 }
 
 pub(super) unsafe fn snapshot(front: HWND, wins: &[HWND]) -> (Option<HWND>, Vec<HWND>) {

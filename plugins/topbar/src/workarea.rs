@@ -62,6 +62,66 @@ pub(crate) fn work_edge([l, t, r, b]: [i32; 4], strip: i32, edge: Edge) -> [i32;
     }
 }
 
+/// What stays for maximized windows when multiple panels reserve strips on several edges of `mon` simultaneously.
+/// Duplicate edges take the thickest strip; collapses that would leave an empty work area are rejected per edge.
+pub(crate) fn work_edges([l, t, r, b]: [i32; 4], strips: &[(Edge, i32)]) -> [i32; 4] {
+    let (mut top, mut bottom, mut left, mut right) = (0i32, 0i32, 0i32, 0i32);
+    for &(edge, strip) in strips {
+        let s = strip.max(0);
+        match edge {
+            Edge::Top => top = top.max(s),
+            Edge::Bottom => bottom = bottom.max(s),
+            Edge::Left => left = left.max(s),
+            Edge::Right => right = right.max(s),
+        }
+    }
+    let mut out = [l, t, r, b];
+    if left > 0 && out[0] + left < out[2] { out[0] += left; }
+    if right > 0 && out[2] - right > out[0] { out[2] -= right; }
+    if top > 0 && out[1] + top < out[3] { out[1] += top; }
+    if bottom > 0 && out[3] - bottom > out[1] { out[3] -= bottom; }
+    out
+}
+
+/// Rectangle for an extra panel on `edge` (`size` px thick), trimmed at perpendicular ends so it never overlaps
+/// already-occupied edges on the same monitor (for example, a Top main bar meeting Left and Right sidebars).
+pub(crate) fn extra_bar_rect([mut l, mut t, mut r, mut b]: [i32; 4], size: i32, edge: Edge, occupied: &[(Edge, i32)]) -> [i32; 4] {
+    let size = size.max(1);
+    if edge.is_vert() {
+        let (mut top, mut bottom) = (0i32, 0i32);
+        for &(other, s) in occupied {
+            match other {
+                Edge::Top => top = top.max(s.max(0)),
+                Edge::Bottom => bottom = bottom.max(s.max(0)),
+                _ => {}
+            }
+        }
+        if t + top < b { t += top; }
+        if b - bottom > t { b -= bottom; }
+        match edge {
+            Edge::Left => [l, t, (l + size).min(r), b],
+            Edge::Right => [(r - size).max(l), t, r, b],
+            _ => unreachable!(),
+        }
+    } else {
+        let (mut left, mut right) = (0i32, 0i32);
+        for &(other, s) in occupied {
+            match other {
+                Edge::Left => left = left.max(s.max(0)),
+                Edge::Right => right = right.max(s.max(0)),
+                _ => {}
+            }
+        }
+        if l + left < r { l += left; }
+        if r - right > l { r -= right; }
+        match edge {
+            Edge::Top => [l, t, r, (t + size).min(b)],
+            Edge::Bottom => [l, (b - size).max(t), r, b],
+            _ => unreachable!(),
+        }
+    }
+}
+
 /// What stays for maximized windows when the bar takes `strip` pixels (horizontal edges).
 #[cfg(test)]
 pub(crate) fn work(m: [i32; 4], strip: i32, top: bool) -> [i32; 4] {
@@ -101,13 +161,14 @@ pub(crate) fn drifted(primary: Option<([i32; 4], [i32; 4])>, others: &[([i32; 4]
     drifted_edge(primary, others, Edge::from_top(top))
 }
 
-/// True when pointer `pt` calls an auto-hidden bar at `edge` of monitor `m` or keeps a `shown` bar `b` on screen.
-pub(crate) fn over_edge(m: [i32; 4], b: [i32; 4], (x, y): (i32, i32), shown: bool, edge: Edge) -> bool {
+/// True when pointer `(x, y)` calls an auto-hidden bar at `edge` of monitor `m` (within `edge_px`) or keeps a `shown` bar `b` on screen.
+pub(crate) fn over_edge(m: [i32; 4], b: [i32; 4], (x, y): (i32, i32), shown: bool, edge: Edge, edge_px: i32) -> bool {
+    let strip = edge_px.max(1);
     match edge {
-        Edge::Top => x >= b[0] && x < b[2] && (y == m[1] || (shown && y >= b[1] && y < b[3])),
-        Edge::Bottom => x >= b[0] && x < b[2] && (y == m[3] - 1 || (shown && y >= b[1] && y < b[3])),
-        Edge::Left => y >= b[1] && y < b[3] && (x == m[0] || (shown && x >= b[0] && x < b[2])),
-        Edge::Right => y >= b[1] && y < b[3] && (x == m[2] - 1 || (shown && x >= b[0] && x < b[2])),
+        Edge::Top => x >= b[0] && x < b[2] && ((y >= m[1] && y < m[1] + strip) || (shown && y >= b[1] && y < b[3])),
+        Edge::Bottom => x >= b[0] && x < b[2] && ((y >= m[3] - strip && y < m[3]) || (shown && y >= b[1] && y < b[3])),
+        Edge::Left => y >= b[1] && y < b[3] && ((x >= m[0] && x < m[0] + strip) || (shown && x >= b[0] && x < b[2])),
+        Edge::Right => y >= b[1] && y < b[3] && ((x >= m[2] - strip && x < m[2]) || (shown && x >= b[0] && x < b[2])),
     }
 }
 
@@ -176,27 +237,39 @@ mod tests {
     #[test]
     fn autohide_edge_hover_respects_all_four_edges_without_cross_monitor_leak() {
         let lb = bar_rect_edge(SIDE, 60, Edge::Left);
-        assert!(over_edge(SIDE, lb, (1920, 500), false, Edge::Left)); // exact left edge calls it
-        assert!(!over_edge(SIDE, lb, (1950, 500), false, Edge::Left)); // hidden: inside bar does not call it
-        assert!(over_edge(SIDE, lb, (1950, 500), true, Edge::Left)); // shown: keeps it
-        assert!(!over_edge(SIDE, lb, (1919, 500), false, Edge::Left)); // adjacent monitor to the left must not call it
-        assert!(!over_edge(SIDE, lb, (500, 500), true, Edge::Left));
+        assert!(over_edge(SIDE, lb, (1920, 500), false, Edge::Left, 4)); // exact left edge calls it
+        assert!(over_edge(SIDE, lb, (1923, 500), false, Edge::Left, 4)); // within strip (VR / remote pointer)
+        assert!(!over_edge(SIDE, lb, (1924, 500), false, Edge::Left, 4)); // past strip
+        assert!(!over_edge(SIDE, lb, (1950, 500), false, Edge::Left, 4)); // hidden: inside bar does not call it
+        assert!(over_edge(SIDE, lb, (1950, 500), true, Edge::Left, 4)); // shown: keeps it
+        assert!(!over_edge(SIDE, lb, (1919, 500), false, Edge::Left, 4)); // adjacent monitor to the left must not call it
+        assert!(!over_edge(SIDE, lb, (500, 500), true, Edge::Left, 4));
 
         let rb = bar_rect_edge(SIDE, 60, Edge::Right);
-        assert!(over_edge(SIDE, rb, (3839, 500), false, Edge::Right));
-        assert!(!over_edge(SIDE, rb, (3800, 500), false, Edge::Right));
-        assert!(over_edge(SIDE, rb, (3800, 500), true, Edge::Right));
-        assert!(!over_edge(SIDE, rb, (3840, 500), false, Edge::Right));
+        assert!(over_edge(SIDE, rb, (3839, 500), false, Edge::Right, 4));
+        assert!(over_edge(SIDE, rb, (3836, 500), false, Edge::Right, 4));
+        assert!(!over_edge(SIDE, rb, (3835, 500), false, Edge::Right, 4));
+        assert!(!over_edge(SIDE, rb, (3800, 500), false, Edge::Right, 4));
+        assert!(over_edge(SIDE, rb, (3800, 500), true, Edge::Right, 4));
+        assert!(!over_edge(SIDE, rb, (3840, 500), false, Edge::Right, 4));
 
         let tb = bar_rect_edge(SIDE, 48, Edge::Top);
-        assert!(over_edge(SIDE, tb, (2500, 0), false, Edge::Top));
-        assert!(!over_edge(SIDE, tb, (2500, 20), false, Edge::Top));
-        assert!(over_edge(SIDE, tb, (2500, 20), true, Edge::Top));
+        assert!(over_edge(SIDE, tb, (2500, 0), false, Edge::Top, 4));
+        assert!(over_edge(SIDE, tb, (2500, 3), false, Edge::Top, 4));
+        assert!(!over_edge(SIDE, tb, (2500, 4), false, Edge::Top, 4));
+        assert!(!over_edge(SIDE, tb, (2500, -1), false, Edge::Top, 4));
+        assert!(!over_edge(SIDE, tb, (2500, 20), false, Edge::Top, 4));
+        assert!(over_edge(SIDE, tb, (2500, 20), true, Edge::Top, 4));
+        assert!(over_edge(SIDE, tb, (2500, 0), false, Edge::Top, 0)); // clamps to 1 px
+        assert!(!over_edge(SIDE, tb, (2500, 1), false, Edge::Top, 0));
 
         let bb = bar_rect_edge(SIDE, 48, Edge::Bottom);
-        assert!(over_edge(SIDE, bb, (2500, 1279), false, Edge::Bottom));
-        assert!(!over_edge(SIDE, bb, (2500, 1250), false, Edge::Bottom));
-        assert!(over_edge(SIDE, bb, (2500, 1250), true, Edge::Bottom));
+        assert!(over_edge(SIDE, bb, (2500, 1279), false, Edge::Bottom, 4));
+        assert!(over_edge(SIDE, bb, (2500, 1276), false, Edge::Bottom, 4));
+        assert!(!over_edge(SIDE, bb, (2500, 1275), false, Edge::Bottom, 4));
+        assert!(!over_edge(SIDE, bb, (2500, 1250), false, Edge::Bottom, 4));
+        assert!(over_edge(SIDE, bb, (2500, 1250), true, Edge::Bottom, 4));
+        assert!(!over_edge(SIDE, bb, (2500, 1280), false, Edge::Bottom, 4));
     }
 
     #[test]
@@ -270,5 +343,24 @@ mod tests {
         let side_expected = [1920, 40, 3840, 1240];
         assert!(!pairs_drifted(primary, &[(side_expected, side_expected)]));
         assert!(pairs_drifted(primary, &[(side_expected, [1920, 0, 3840, 1240])]));
+    }
+
+    #[test]
+    fn work_edges_reserves_multiple_edges_simultaneously() {
+        assert_eq!(work_edges(MAIN, &[(Edge::Left, 60), (Edge::Right, 60)]), [60, 0, 1860, 1200]);
+        assert_eq!(
+            work_edges(MAIN, &[(Edge::Left, 60), (Edge::Right, 80), (Edge::Top, 40), (Edge::Bottom, 48)]),
+            [60, 40, 1840, 1152]
+        );
+        assert_eq!(work_edges(MAIN, &[(Edge::Left, 40), (Edge::Left, 60)]), [60, 0, 1920, 1200]);
+        assert_eq!(work_edges(MAIN, &[(Edge::Left, 2000)]), MAIN);
+    }
+
+    #[test]
+    fn extra_bar_rect_trims_perpendicular_corners_without_overlap() {
+        assert_eq!(extra_bar_rect(MAIN, 60, Edge::Right, &[(Edge::Left, 60)]), [1860, 0, 1920, 1200]);
+        assert_eq!(extra_bar_rect(MAIN, 60, Edge::Left, &[(Edge::Top, 48)]), [0, 48, 60, 1200]);
+        assert_eq!(extra_bar_rect(MAIN, 60, Edge::Right, &[(Edge::Top, 48), (Edge::Bottom, 40)]), [1860, 48, 1920, 1160]);
+        assert_eq!(extra_bar_rect(MAIN, 40, Edge::Top, &[(Edge::Left, 60)]), [60, 0, 1920, 40]);
     }
 }

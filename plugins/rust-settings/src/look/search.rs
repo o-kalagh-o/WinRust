@@ -22,10 +22,10 @@ fn top_index() -> usize {
 
 fn top_names() -> Vec<String> {
     vec![
-        t!("Выше", "High", ar: "عالٍ", ja: "高め", pt: "Alto", zh: "偏上", es: "Alto", de: "Hoch", fr: "Haut", tr: "Yüksek", tw: "偏上", ko: "높게", uk: "Вище", pl: "Wysoko").into(),
-        t!("Сверху (по умолчанию)", "Upper (default)", ar: "علوي (افتراضي)", ja: "上寄り (既定)", pt: "Superior (padrão)", zh: "靠上（默认）", es: "Arriba (predeterminado)", de: "Oben (Standard)", fr: "Haut (par défaut)", tr: "Üst (varsayılan)", tw: "靠上（預設）", ko: "위쪽 (기본)", uk: "Зверху (типово)", pl: "Górna (domyślnie)").into(),
-        t!("Ниже", "Lower", ar: "أدنى", ja: "やや下", pt: "Mais baixo", zh: "偏下", es: "Más abajo", de: "Tiefer", fr: "Plus bas", tr: "Daha alt", tw: "偏下", ko: "낮게", uk: "Нижче", pl: "Niżej").into(),
-        t!("По центру", "Centered", ar: "في الوسط", ja: "中央", pt: "No centro", zh: "居中", es: "Al centro", de: "Zentriert", fr: "Au centre", tr: "Ortada", tw: "置中", ko: "가운데", uk: "По центру", pl: "Na środku").into(),
+        tr!("rust_settings.search_high").into(),
+        tr!("rust_settings.search_upper_default").into(),
+        tr!("rust_settings.search_lower").into(),
+        tr!("rust_settings.centered").into(),
     ]
 }
 
@@ -38,9 +38,9 @@ fn top_text() -> String {
 }
 
 pub(crate) fn rows() -> Vec<Row> {
-    let compact = t!("Минималистичный поиск", "Minimalist search", ar: "بحث بسيط", ja: "ミニマルな検索", pt: "Pesquisa minimalista", zh: "极简搜索", es: "Búsqueda minimalista", de: "Minimalistische Suche", fr: "Recherche minimaliste", tr: "Minimal arama", tw: "極簡搜尋", ko: "미니멀 검색", uk: "Мінімалістичний пошук", pl: "Minimalistyczne wyszukiwanie");
-    let width = t!("Ширина окна поиска", "Search window width", ar: "عرض نافذة البحث", ja: "検索ウィンドウの幅", pt: "Largura da pesquisa", zh: "搜索窗口宽度", es: "Ancho de la búsqueda", de: "Breite des Suchfensters", fr: "Largeur de la recherche", tr: "Arama penceresi genişliği", tw: "搜尋視窗寬度", ko: "검색 창 너비", uk: "Ширина вікна пошуку", pl: "Szerokość okna wyszukiwania");
-    let top = t!("Положение окна поиска", "Search window position", ar: "موضع نافذة البحث", ja: "検索ウィンドウの位置", pt: "Posição da pesquisa", zh: "搜索窗口位置", es: "Posición de la búsqueda", de: "Position des Suchfensters", fr: "Position de la recherche", tr: "Arama penceresi konumu", tw: "搜尋視窗位置", ko: "검색 창 위치", uk: "Розташування вікна пошуку", pl: "Położenie okna wyszukiwania");
+    let compact = tr!("rust_settings.minimalist_search");
+    let width = tr!("rust_settings.search_window_width");
+    let top = tr!("rust_settings.search_window_position");
     vec![
         Row::Toggle { label: compact.into(), key: r"Software\WinRust\Search", name: "Compact", on_when: 1, default: 0 },
         Row::Cycle(width.into(), width_text, Op::Look(WIDTH_ID)),

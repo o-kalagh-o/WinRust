@@ -147,5 +147,3 @@ pub(super) fn hash(i: i32, j: i32, salt: u32) -> f32 {
     x ^= x >> 12;
     (x & 0xFFFF) as f32 / 65535.0
 }
-
-

@@ -7,7 +7,7 @@ use winrust_common::mft_read::{Table, linked_names};
 /// Adds every further name on the drive to an index made by the USN enumeration. When that cannot be done the index is
 /// usable, but says that it is not complete.
 pub(crate) fn learn_links(drive: char, h: HANDLE, idx: &mut Index) {
-    let r = flush(drive).and_then(|_| Table::open(h, drive)).and_then(|t| {
+    let r = flush(drive).and_then(|_| Table::open(h, drive).map(Table::with_low_io_priority)).and_then(|t| {
         t.each(h, |rec, b| match linked_names(b, rec) {
             Some((frn, Some(names))) => names.iter().for_each(|(parent, name)| idx.add_link(frn, *parent, name)),
             Some((frn, None)) => idx.doubt.push(frn),
@@ -76,6 +76,7 @@ pub(crate) fn names_of(volume: HANDLE, frn: u64) -> Result<Vec<(u64, String)>, u
     let id = FILE_ID_DESCRIPTOR { dwSize: size_of::<FILE_ID_DESCRIPTOR>() as u32, Type: FileIdType, Anonymous: FILE_ID_DESCRIPTOR_0 { FileId: frn as i64 } };
     let f = unsafe { OpenFileById(volume, &id, FILE_READ_ATTRIBUTES, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, ptr::null(), FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT) };
     if f == INVALID_HANDLE_VALUE { return Err(unsafe { GetLastError() }); }
+    let _ = io_prio::set_very_low_io_priority(f);
     let mut buf = vec![0u64; 512]; // u64: the entries are aligned to 8
     let r = loop {
         let mut io: IO_STATUS_BLOCK = unsafe { std::mem::zeroed() };

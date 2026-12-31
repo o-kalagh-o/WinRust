@@ -34,6 +34,7 @@ mod emoji;
 mod hist;
 mod fly;
 mod alt_order; // Alt+Tab order: normal windows before always-on-top overlays
+mod always_on_top; // built-in "Always on top" for any window (#3943)
 mod slider; // the sliders' arithmetic, kept pure so it can be tested without Windows
 mod file_manager;
 mod mac; // the macOS style's dock
@@ -42,6 +43,7 @@ mod fade; // the glass going over from one look to the next, pure
 mod quick;
 mod surface;
 mod tray;
+mod tray_grid; // unified system status icon grid and ink-bound glyph fitting
 mod tray_icon; // the NIF_ICON rule, testable without Windows
 mod link; // the network icon's state: which connection is in use (pure, tested on the host)
 mod status;
@@ -55,6 +57,7 @@ mod lang;
 mod settings;
 mod shared; // the look files other programs may write
 mod second; // a bar on every other monitor
+mod panels; // extra panels on other edges of the main bar's monitor (#4243)
 mod drop_target; // files dropped on the bar as an OLE drop target: a file opens with the app under the button
 mod workarea; // the strip a monitor's bar reserves: pure geometry, testable on the host
 mod barmon; // which monitor hosts the main bar (topbar-bar-monitor.txt)
@@ -64,7 +67,8 @@ mod start_prefs; // live Start layout/grouping preferences shared with rust-sett
 mod start_index; // locale-aware first-letter index and navigation arithmetic (pure, tested)
 mod loose; // which loose .exe files rust-search finds become Start rows: pure, testable on the host
 mod dropopen; // what a drop on an app's button does: pure, testable on the host
-mod notif; // notifications under the calendar
+mod notif; // notifications under the calendar, activation, state, and wpndatabase watcher
+mod notify_ui; // unified adaptive theme-aware notification cards
 mod lowbat; // the low battery notice without Explorer: once a level, the rule is pure
 mod quiet; // "Do not disturb"
 mod rem; // reminders of the calendar
@@ -80,6 +84,7 @@ mod agent; // Claude Code's hooks, shown in the island
 mod island; // the Dynamic Island: a collapsible pill / notch at the top of the screen
 mod thumbs;
 mod fit;
+mod elevate; // "Run as administrator" through a normal-rights copy, so that UAC asks
 mod preview_material;
 mod wmi;
 mod grouping; // which windows share one taskbar button
@@ -91,6 +96,7 @@ mod outside_click;
 mod switcher;
 mod switcher_hover; // when an Alt+Tab hover may take the selection
 mod taskbar;
+mod taskbar_rehide;
 mod placement;
 mod desk_icons;
 mod apps;
@@ -103,6 +109,7 @@ mod dim;
 mod fullscreen;
 mod activate;
 mod attention;
+mod frame;
 mod paint;
 mod progress; // an app's progress on its button
 mod events;
@@ -121,13 +128,9 @@ mod ptp; // a precision touchpad's reports put together into frames in mm, pure 
 mod swipes; // Windows' own swipe setting and the part the bar takes over, pure (host-tested)
 mod wallaccent; // the accent follows the wallpaper while Settings asks for it
 mod touchpad; // the touchpad swipes taken over from Explorer: its setting, Raw Input, acting on a swipe
-mod bar_state;
+mod bar;
 mod layout_state;
-mod bar_click;
-mod bar_proc;
-mod bar_timer;
-mod bar_input;
-mod bar_wheel;
+mod menu_dismiss; // dismissing foreign tray menus on empty bar clicks (#4209)
 mod startup;
 mod start_program; // the program Start opens instead of ours
 #[cfg(test)]
@@ -152,10 +155,10 @@ pub(crate) use clock::*;
 use appmenu::*;
 pub(crate) use launch::*;
 pub(crate) use snap::*;
-pub(crate) use bar_state::*;
+pub(crate) use bar::state::*;
 use layout_state::*;
-use bar_click::*;
-use bar_proc::*;
+use bar::click::*;
+use bar::proc::*;
 pub(crate) use startup::{apply_main_scale, main_bar_scale};
 use {tray::*, link::*, status::*, run::*, shot::*, lang::*, settings::*};
 use grouping::{group_key, is_host};
@@ -181,7 +184,7 @@ use windows_sys::Win32::{
     },
     NetworkManagement::WiFi::*,
     System::{
-        LibraryLoader::{GetModuleHandleW, GetProcAddress, LoadLibraryW},
+        LibraryLoader::{GetModuleHandleW, GetProcAddress},
         Power::{GetSystemPowerStatus, SYSTEM_POWER_STATUS},
         SystemInformation::{GetLocalTime, GetSystemTime, GetTickCount64},
         Threading::{OpenProcess, QueryFullProcessImageNameW, TerminateProcess},
@@ -226,6 +229,16 @@ const WINX_KEYS: [&str; 22] = ["b", "f", "o", "v", "y", "m", "w", "k", "g", "i",
 fn main() {
     winrust_common::launch::trust_env();
     winrust_common::crash::log_panics("topbar");
+    if elevate::run_child() {
+        return;
+    }
+    #[cfg(feature = "notify-preview")]
+    if std::env::args().nth(1).is_some_and(|a| a == "--notify-preview" || a == "--export-v4" || a == "--export-v5" || a == "--bench-v5")
+        || std::env::current_exe().ok().and_then(|p| p.file_name().map(|n| n.to_string_lossy().to_ascii_lowercase().contains("notify-preview"))).unwrap_or(false)
+    {
+        notify_ui::preview::run();
+        return;
+    }
     if std::env::args().len() == 1 && winrust_common::launch::leave_job() {
         return; // the bar of an account without admin rights, from its logon task
     }

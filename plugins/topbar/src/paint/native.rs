@@ -71,7 +71,7 @@ pub(super) unsafe fn background(dc: HDC, wdc: HDC, cr: RECT, native: bool) {
 pub(crate) unsafe fn begin(hwnd: HWND) -> (frost::Paint, u8, bool) {
     let mode = material(hwnd);
     let native = mode != Material::Solid;
-    let alpha = if native { mode.background_alpha() } else { bar_alpha() };
+    let alpha = bar_alpha_for(hwnd);
     (frost::paint(mode), alpha, native)
 }
 

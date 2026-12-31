@@ -6,6 +6,7 @@ use super::*;
 use std::{cell::{Cell, RefCell}, collections::HashMap, path::Path};
 use windows_sys::Win32::{Graphics::Gdi::*, System::SystemInformation::GetTickCount64};
 
+mod dialog_dpi;
 mod frame;
 pub(crate) mod glass;
 mod thumb_rename;
@@ -18,6 +19,7 @@ mod groups;
 mod columns;
 mod column_drag;
 mod marquee;
+mod grid_hit;
 mod range_sel;
 mod empty_click;
 mod list_proc;
@@ -27,6 +29,8 @@ mod paint;
 mod status;
 mod tips;
 mod chrome;
+mod chrome_menu;
+mod breadcrumbs;
 mod nav_pins;
 mod drives;
 mod nav_sections;
@@ -34,11 +38,13 @@ pub(crate) mod drive_tiles;
 mod nav_bar;
 mod nav_layout;
 mod nav_paint;
+mod nav_tree;
 pub(crate) mod nav_icons;
 pub(crate) mod fitted;
 #[cfg(test)]
 mod tests;
 
+pub(crate) use dialog_dpi::*;
 pub(crate) use frame::freeze;
 pub use frame::{dark_mode, dark_title, show_painted, restyle, style_browser_list, style_list};
 pub use thumb_rename::{DETAILS_ROW_H, ROW_H, begin_rename, clamp_rename_pos, end_rename, row_height};
@@ -52,6 +58,7 @@ pub(crate) use columns::*;
 pub(crate) use column_drag::*;
 pub use marquee::{forward_margin_press, over_list_area};
 pub(crate) use marquee::*;
+pub(crate) use grid_hit::*;
 pub(crate) use range_sel::{finish_pending_shift, trim_pending_shift};
 pub(crate) use empty_click::*;
 pub use list_proc::{row_hot};
@@ -60,13 +67,13 @@ pub use tab_bar::{over_tab_bar, reveal_active_tab};
 pub(crate) use tab_bar::*;
 pub use layout::{clear_remote_tab_drag, new_menu_anchor, place_edit, remote_tab_drag, tab_at, view_menu_anchor};
 pub(crate) use layout::*;
-pub use paint::{gdiplus_start};
+pub use paint::{gdiplus_start, set_drop_crumb};
 pub(crate) use paint::*;
 pub(crate) use status::margin_dirty;
 pub use status::{paint_status, status_dirty};
 pub use tips::{dismiss_tip};
 pub(crate) use tips::*;
-pub use nav_pins::{HOME_ROW, nav_at, nav_hot, nav_pin_hot, nav_pin_zone, nav_refresh, nav_refresh_pins, nav_window, onedrive, onedrive_hidden, pin_action, save_pin, save_pin_place, set_onedrive_hidden};
+pub use nav_pins::{HOME_ROW, nav_at, nav_hot, nav_pin_hot, nav_pin_zone, nav_refresh, nav_refresh_pins, nav_window, onedrive_roots, onedrive_hidden, is_automatic_onedrive_row, pin_action, save_pin, save_pin_place, set_onedrive_hidden};
 pub(crate) use nav_pins::*;
 pub use drives::{command_row, FAVORITES, MAPDRIVE, drive_rows, drive_text, nav_dirty, nav_path};
 pub(crate) use drives::*;
@@ -76,7 +83,10 @@ pub(crate) use drive_tiles::{free_text, usage_bar};
 pub use nav_layout::{layout_children};
 pub(crate) use nav_layout::*;
 pub(crate) use nav_paint::*;
+pub(crate) use nav_tree::*;
 pub(crate) use chrome::proc;
+pub use breadcrumbs::{crumb_at_client, crumb_path};
+pub(crate) use breadcrumbs::*;
 
 // The colours come from the WinRust style the topbar gear picks (normal, terminal, dock, tiling): the same palette as the bar.
 pub use winrust_common::style::{pal, ui_face};
@@ -84,7 +94,7 @@ pub use winrust_common::style::{pal, ui_face};
 // a background the user picked is used as is: darkened, a white one turned grey (#355)
 pub(crate) fn own_bg() -> bool { winrust_common::style::custom_colors().is_some_and(|c| c[0] != u32::MAX) }
 pub fn listbg() -> u32 { if winrust_common::style::frost::painting_glass() || own_bg() { pal().bg } else if winrust_common::style::style().light() { winrust_common::style::card() } else { mix(pal().bg, 0, 0.22) } }
-pub fn pill() -> u32 { if own_bg() { mix(pal().bg, pal().text, 0.06) } else if winrust_common::style::style().light() { mix(pal().bg, pal().text, 0.06) } else { mix(pal().bg, 0, 0.35) } }
+pub fn pill() -> u32 { if own_bg() || winrust_common::style::style().light() { mix(pal().bg, pal().text, 0.06) } else { mix(pal().bg, 0, 0.35) } }
 pub fn off() -> u32 { mix(pal().dim, pal().bg, 0.45) }
 
 pub const CHROME_H: i32 = 88;
@@ -113,11 +123,12 @@ pub(crate) const CMD_GLYPHS: [&str; 7] = ["\u{E8C6}", "\u{E8C8}", "\u{E77F}", "\
 pub(crate) const CMD_END: i32 = CMD + CMD_GLYPHS.len() as i32;
 pub(crate) const TAB: i32 = 10_000; // + index
 pub(crate) const CLOSE: i32 = 100_000; // + index
+pub(crate) const CRUMB_OVERFLOW: i32 = 199_999; // « dropdown of collapsed ancestor folders
 pub(crate) const CRUMB: i32 = 200_000; // + index: a part of the path in the address pill
+pub(crate) const CRUMB_CHEV: i32 = 250_000; // + index: > subfolder dropdown after a path part
 pub(crate) const TAB_ACTIVE: i32 = 300_000; // + index: active-tab easing key in HV
 
 thread_local! {
-    pub(crate) static CRUMBS: RefCell<Vec<(RECT, PathBuf)>> = const { RefCell::new(Vec::new()) }; // where each path part was painted
     pub(crate) static SEARCHING: RefCell<Option<String>> = const { RefCell::new(None) }; // the list shows hits for this query
 }
 
@@ -141,7 +152,7 @@ pub(crate) fn search_scope() -> crate::finding::SearchScope { SEARCH_SCOPE.get()
 pub(crate) fn set_search_scope(s: crate::finding::SearchScope) { SEARCH_SCOPE.set(s); }
 
 pub(crate) unsafe fn scope_chip_metrics(chrome: HWND, dir: &Path) -> Option<(String, i32)> {
-    if !(asking() || searching() && !recent()) { return None; }
+    if !crate::edits::show_search_scope() { return None; }
     let label = crate::finding::scope_chip_label(search_scope(), dir);
     let dc = GetDC(chrome);
     if dc.is_null() { return None; }
@@ -155,21 +166,17 @@ pub(crate) unsafe fn scope_chip_metrics(chrome: HWND, dir: &Path) -> Option<(Str
     Some((label, (tr.right + sc(18)).min(sc(150))))
 }
 
-/// Folder of the path part `i` of the address pill.
-pub fn crumb_path(i: usize) -> Option<PathBuf> { CRUMBS.with_borrow(|c| c.get(i).map(|x| x.1.clone())) }
-
-pub(crate) fn crumb_at(x: i32, y: i32) -> Option<usize> { CRUMBS.with_borrow(|c| c.iter().position(|(r, _)| inside(r, x, y))) }
-
 /// Path parts with the folder each one opens: C:\Users\me -> [("C:", C:\), ("Users", C:\Users), ("me", C:\Users\me)].
 pub(crate) fn crumbs_of(dir: &Path) -> Vec<(String, PathBuf)> {
     if no_folder(dir) { return vec![(crate::label(dir), dir.to_path_buf())]; }
+    if let Some(out) = portable_crumbs(dir) { return out; }
     let mut acc = PathBuf::new();
     dir.components().filter_map(|c| {
         acc.push(c.as_os_str());
         match c {
             std::path::Component::RootDir => None, // folded into the drive part
             std::path::Component::Prefix(p) => { acc.push("\\"); Some((p.as_os_str().to_string_lossy().into_owned(), acc.clone())) }
-            _ => Some((c.as_os_str().to_string_lossy().into_owned(), acc.clone())),
+            _ => Some((crate::home_name(&acc).unwrap_or_else(|| c.as_os_str().to_string_lossy().into_owned()), acc.clone())),
         }
     }).collect()
 }
@@ -194,19 +201,6 @@ thread_local! {
 
 }
 
-/// Effective DPI of the monitor containing physical point `(x, y)`; falls back to the process scale.
-pub(crate) fn dpi_at(x: i32, y: i32) -> u32 {
-    unsafe {
-        use windows_sys::Win32::UI::HiDpi::{GetDpiForMonitor, MDT_EFFECTIVE_DPI};
-        let mon = MonitorFromPoint(POINT { x, y }, MONITOR_DEFAULTTONEAREST);
-        let (mut dx, mut dy) = (0, 0);
-        if !mon.is_null() && GetDpiForMonitor(mon, MDT_EFFECTIVE_DPI, &mut dx, &mut dy) == 0 && dx != 0 { return dx; }
-    }
-    (SCALE.get() * 96.0).round().max(96.0) as u32
-}
-
-/// Primary monitor's effective DPI (the desktop's own DPI authority on a single-scale display).
-pub(crate) fn dpi_default() -> u32 { dpi_at(0, 0) }
 pub(crate) fn dpi_gen() -> u32 { DPI_GEN.get() }
 
 pub fn init_scale() {
@@ -219,9 +213,9 @@ pub fn init_scale() {
 
 pub fn set_dpi(dpi: u32) {
     if dpi != 0 {
+        if (SCALE.get() * 96.0).round() as u32 != dpi { DPI_GEN.set(DPI_GEN.get().wrapping_add(1)); } // only a real change bumps (#3837)
         SCALE.set(dpi as f32 / 96.0);
         NEW_W.set(0);
-        DPI_GEN.set(DPI_GEN.get().wrapping_add(1));
     }
 }
 

@@ -95,9 +95,9 @@ pub(super) unsafe fn show(what: &str) -> bool {
         hCursor: LoadCursorW(0 as _, IDC_ARROW), hIcon: LoadIconW(inst, 1 as _),
         hbrBackground: GetSysColorBrush(1) as _, ..std::mem::zeroed()
     });
-    let (ww, wh) = (ui::sc(500), ui::sc(236));
     let mut rc: RECT = zeroed();
-    SystemParametersInfoW(SPI_GETWORKAREA, 0, &mut rc as *mut _ as _, 0);
+    SystemParametersInfoW(SPI_GETWORKAREA, 0, &mut rc as *mut _ as _, 0); // the primary monitor, wherever the main window is
+    let (ww, wh) = ui::at_dpi(ui::dpi_default(), || (ui::sc(500), ui::sc(236)));
     let (x, y) = ((rc.right - rc.left - ww) / 2 + rc.left, (rc.bottom - rc.top - wh) / 2 + rc.top);
     // WS_EX_APPWINDOW (not a tool window): the dialog gets its own taskbar button while the operation runs
     let hw = CreateWindowExW(WS_EX_APPWINDOW, cls.as_ptr(), w(what).as_ptr(),
@@ -171,8 +171,8 @@ unsafe fn tick(hw: HWND) -> bool {
         let cancelled = jobs::last_cancelled();
         let last = jobs::finished();
         SNAP.with_borrow_mut(|s| {
-            if let Some(snap) = s.as_mut() {
-                if !snap.done {
+            if let Some(snap) = s.as_mut()
+                && !snap.done {
                     if let Some(f) = last {
                         // the job's real final counts: the dialog may never have polled it while it ran
                         snap.what = f.what;
@@ -193,7 +193,6 @@ unsafe fn tick(hw: HWND) -> bool {
                     snap.speed = 0;
                     changed = true;
                 }
-            }
         });
         changed
     }
@@ -230,6 +229,7 @@ unsafe extern "system" fn proc(hw: HWND, msg: u32, wp: usize, lp: isize) -> LRES
     match msg {
         WM_PAINT => { paint(hw); 0 },
         WM_ERASEBKGND => 1,
+        WM_DPICHANGED => { ui::take_dpi_rect(hw, lp); 0 }
         WM_TIMER | WM_JOB_ENDED => { refresh(hw); 0 },
         WM_MOUSEMOVE => {
             let hit = hit(hw, x, y);

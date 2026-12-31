@@ -10,6 +10,7 @@ use windows_sys::Win32::Graphics::GdiPlus::{
 };
 
 mod anim;
+mod bell;
 mod corner;
 mod draw;
 mod icons;
@@ -18,14 +19,15 @@ mod shapes;
 mod system;
 
 pub(crate) use anim::{bounce, release_unused, tick, under};
+pub(crate) use bell::{badge_label, bell_layout, bell_w, bell_x};
 pub(crate) use corner::{corner_hide, corner_place, covered, fit_app, floats};
 #[cfg(test)]
 pub(crate) use corner::corner_wanted;
 pub(crate) use draw::paint;
-pub(crate) use icons::{canvas, draw_icon, draw_icon_temp, draw_tray_icon, forget_icons, forget_tray_icons};
+pub(crate) use icons::{canvas, draw_icon, draw_icon_temp, draw_tray_icon, forget_icons, forget_tray_icon, forget_tray_icons};
 pub(crate) use labels::{app_name, clock_line, label, real_name};
 pub(crate) use shapes::{field, fill_round, hair, wash};
-pub(crate) use system::{dib, draw_avatar, power_with_update, radius, update_waits, user_name, welcome};
+pub(crate) use system::{dib, draw_avatar, power_with_update, radius, update_waits, welcome};
 
 use anim::hop;
 use labels::button_app;
@@ -103,10 +105,10 @@ pub(crate) struct Status {
 /// None without a battery.
 #[cfg(test)]
 pub(crate) fn status_layout(u: f32, vol_w: i32, pct_w: Option<i32>) -> Status {
-    status_layout_devs(u, vol_w, pct_w, &[], [true; 2])
+    status_layout_devs(u, vol_w, pct_w, [], [true; 2])
 }
 
-pub(crate) fn status_layout_devs(u: f32, vol_w: i32, pct_w: Option<i32>, dev_pct_ws: &[i32], [has_lang, has_net]: [bool; 2]) -> Status {
+pub(crate) fn status_layout_devs(u: f32, vol_w: i32, pct_w: Option<i32>, devices: impl IntoIterator<Item = (i32, bool)>, [has_lang, has_net]: [bool; 2]) -> Status {
     let r = |v: f32| (v * u).round() as i32;
     let (pad, gap) = (r(9.0), r(9.0));
     let (lang, size) = (if has_lang { r(36.0) } else { 0 }, r(13.5)); // as tall as the volume glyph's ink
@@ -120,14 +122,19 @@ pub(crate) fn status_layout_devs(u: f32, vol_w: i32, pct_w: Option<i32>, dev_pct
     if let Some(pw) = pct_w {
         st.bat.0 = end + if has_net || has_vol { gap } else { 0 };
         st.cuts.1 = st.bat.0 - gap / 2;
-        st.pct = st.bat.0 + st.bat.1 + r(2.5) + r(5.5); // after the battery's nub
-        end = st.pct + pw;
+        if pw > 0 {
+            st.pct = st.bat.0 + st.bat.1 + r(2.5) + r(5.5); // after the battery's nub
+            end = st.pct + pw;
+        } else {
+            st.pct = -1;
+            end = st.bat.0 + st.bat.1 + r(2.5); // battery nub only when percentage text is hidden
+        }
     }
     let (dev_gw, dev_gap) = (r(16.0), r(3.5));
-    for (i, &dw) in dev_pct_ws.iter().take(MAX_DEVS).enumerate() {
+    for (i, (dw, charging)) in devices.into_iter().take(MAX_DEVS).enumerate() {
         let gx = end + if i > 0 || has_net || has_vol || pct_w.is_some() { gap } else { 0 };
         if i == 0 { st.dev_cut = gx - gap / 2; }
-        let px = gx + dev_gw + dev_gap;
+        let px = gx + dev_gw + dev_gap + if charging { r(10.0) } else { 0 };
         st.devs[i] = DevSlot { glyph: gx, glyph_w: dev_gw, pct: px };
         st.dev_n = i + 1;
         end = px + dw;
@@ -147,7 +154,7 @@ pub(crate) unsafe fn status() -> (Status, [i32; 4]) {
     let pct = BAT.get().0;
     let devs = crate::devbat::list();
     let u = side().1 * crate::SCALE.get();
-    let shown = [Opt::NoLang, Opt::NoNet, Opt::NoSound].map(|o| crate::opt(o) == 0);
+    let shown = [Opt::NoLang, Opt::NoNet, Opt::NoSound, Opt::NoBatteryPct].map(|o| crate::opt(o) == 0);
     let key = crate::FONTS.get()[0].1 ^ key_of((pct, u.to_bits(), &devs, shown)) | 1;
     let (k, st, ink) = STATUS.get();
     if k == key {
@@ -167,11 +174,11 @@ pub(crate) unsafe fn status() -> (Status, [i32; 4]) {
     } else {
         [0, em, em / 8, em * 3 / 4]
     };
-    let pw = (pct >= 0).then(|| text_size(dc, f_small, &format!("{pct}%")).0);
-    let dev_ws: Vec<i32> = devs.iter().take(MAX_DEVS).map(|d| text_size(dc, f_small, &format!("{}%", d.pct)).0).collect();
+    let pw = (pct >= 0).then(|| if shown[3] { text_size(dc, f_small, &format!("{pct}%")).0 } else { 0 });
+    let dev_ws = devs.iter().map(|d| (text_size(dc, f_small, &format!("{}%", d.pct)).0, d.charging));
+    let st = status_layout_devs(u, if shown[2] { ink[1] } else { 0 }, pw, dev_ws, [shown[0], shown[1]]);
     SelectObject(dc, old);
     DeleteDC(dc);
-    let st = status_layout_devs(u, if shown[2] { ink[1] } else { 0 }, pw, &dev_ws, [shown[0], shown[1]]);
     STATUS.set((key, st, ink));
     (st, ink)
 }
@@ -251,15 +258,7 @@ thread_local! {
     static NOTES: Cell<usize> = const { Cell::new(0) }; // notifications that wait, as last counted
 }
 
-/// The notification bell's width: wider when it shows a number (0 when it is switched off).
-pub(crate) fn bell_w() -> i32 {
-    if !i18n::style::glass_cfg().bell { 0 } else if NOTES.get() > 0 { sc(50) } else { sc(34) }
-}
 
-/// The bell's left edge: it stands left of the clock.
-pub(crate) fn bell_x(l: &Layout) -> i32 {
-    l.clock.0 - group_gap() - bell_w()
-}
 
 /// Where the apps end (`n`: buttons on the bar, Start included).
 fn apps_end(n: i32) -> i32 {

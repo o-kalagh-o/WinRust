@@ -121,11 +121,10 @@ impl Manifest {
                 return Err("empty screenshot path".into());
             }
         }
-        if let Some(v) = &self.video {
-            if !v.starts_with("https://") {
+        if let Some(v) = &self.video
+            && !v.starts_with("https://") {
                 return Err("video must be an https URL".into());
             }
-        }
         for p in &self.permissions {
             if p.trim().is_empty() {
                 return Err("empty permission".into());
@@ -141,6 +140,21 @@ fn parse_string(value: &str) -> Result<String, String> {
         return Err(format!("expected a quoted string, got: {v}"));
     }
     let inner = &v[1..v.len() - 1];
+    // The closing quote must be the first unescaped one: `"a" "b"` is two strings,
+    // not one string holding `a" "b`, and a trailing backslash escapes the closing quote.
+    let mut escaped = false;
+    for c in inner.chars() {
+        if escaped {
+            escaped = false;
+        } else if c == '\\' {
+            escaped = true;
+        } else if c == '"' {
+            return Err(format!("expected a quoted string, got: {v}"));
+        }
+    }
+    if escaped {
+        return Err(format!("expected a quoted string, got: {v}"));
+    }
     Ok(unescape(inner))
 }
 
@@ -267,6 +281,16 @@ permissions = ["network"]
     }
 
     #[test]
+    fn a_manifest_string_ends_at_its_closing_quote() {
+        let with_name = |name: &str| Manifest::parse(&SAMPLE.replace("\"Deskpet\"", name));
+        assert_eq!(with_name("\"Desk pet\"").unwrap().name, "Desk pet");
+        assert_eq!(with_name(r#""Desk \"pet\"""#).unwrap().name, "Desk \"pet\"");
+        for bad in [r#""Desk" "pet""#, r#""Desk" trailing ""#, r#""Desk\""#] {
+            assert!(with_name(bad).is_err(), "accepted {bad}");
+        }
+    }
+
+    #[test]
     fn parse_index_roundtrip() {
         let idx = "deskpet.zip | abc123 | aaaa | Deskpet | Fun | user | user/deskpet\n";
         let v = parse_index(idx);
@@ -358,5 +382,26 @@ permissions = ["network"]
         };
         assert!(pin_matches(&m, &e, "c1"));
         assert!(!pin_matches(&m, &e, "c2"));
+    }
+
+    /// The repository's approved index: every listed line parses and has a pinned commit, hash, category and safe name.
+    /// An index without projects is fine too.
+    #[test]
+    fn repo_index_lines_are_well_formed() {
+        let d = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../store");
+        let text = std::fs::read_to_string(d.join("index.txt")).unwrap();
+        let lines = text.lines().map(str::trim).filter(|l| !l.is_empty() && !l.starts_with('#')).count();
+        let entries = parse_index(&text);
+        assert_eq!(entries.len(), lines, "store/index.txt has a malformed line");
+        for e in &entries {
+            let (commit, sha) = (e.commit.as_bytes(), e.sha256.as_bytes());
+            assert!(commit.len() == 40 && commit.iter().all(u8::is_ascii_hexdigit), "{}: commit must be 40 hex", e.name);
+            assert!(sha.len() == 64 && sha.iter().all(u8::is_ascii_hexdigit), "{}: sha256 must be 64 hex", e.name);
+            assert!(CATEGORIES.iter().any(|c| c.eq_ignore_ascii_case(&e.category)), "{}: unknown category {}", e.name, e.category);
+            assert!(safe_project_name(&e.name), "{}: unsafe project name", e.name);
+            assert!(!e.author.is_empty(), "{}: missing author", e.name);
+            assert!(!e.repo.is_empty(), "{}: missing repo", e.name);
+            assert!(!e.file.is_empty() && download_file_name(&format!("https://example.invalid/{}", e.file)) == e.file, "{}: bad file name {}", e.name, e.file);
+        }
     }
 }

@@ -9,8 +9,9 @@ pub(crate) fn move_sel(delta: isize) {
         if std::mem::replace(&mut s.sel, sel) != sel {
             s.set_stale(false); // picked among the rows on screen: Enter opens that one
         }
-        if s.sel >= s.top + MAX_ROWS {
-            s.top = s.sel + 1 - MAX_ROWS;
+        let page = drives::rows(s);
+        if s.sel >= s.top + page {
+            s.top = s.sel + 1 - page;
         }
         if s.sel < s.top {
             s.top = s.sel;
@@ -22,7 +23,7 @@ pub(crate) fn row_at(y: i32) -> Option<usize> {
     st(|s| {
         let rel = y as f32 - (history_h(s)+layout::input_h() + layout::pad()) as f32 * s.scale;
         let row = (rel / (layout::row_h() as f32 * s.scale)).floor();
-        (s.purge.is_none() && rel >= 0.0 && (row as usize) < MAX_ROWS && s.top + (row as usize) < s.results.len()).then(|| s.top + row as usize)
+        (s.purge.is_none() && rel >= 0.0 && (row as usize) < drives::rows(s) && s.top + (row as usize) < s.results.len()).then(|| s.top + row as usize)
     })
 }
 
@@ -95,11 +96,15 @@ pub(crate) unsafe fn apply_style(main: HWND) {
     }
     // Windows 11: rounded corners (square in the terminal and tiling styles), dark frame, border colour. Windows 10 rejects the corner attribute.
     let square = style().square();
-    let (round, dark, border) = (if square { 1i32 } else { 2i32 }, !style().light() as i32, rgb(c_border()) as i32);
+    let (round, dark, border) = (if square { 1i32 } else { 2i32 }, !style().light() as i32, rgb(card_outline_color()) as i32);
     let hr = DwmSetWindowAttribute(main, 33, &round as *const _ as _, 4);
     DwmSetWindowAttribute(main, 20, &dark as *const _ as _, 4);
     DwmSetWindowAttribute(main, 34, &border as *const _ as _, 4);
-    st(|s| s.round_with_region = hr != 0 && !square);
+    let region = use_region_fallback(hr, square);
+    st(|s| {
+        s.round_with_region = region;
+        if !region { s.last_rgn = None; }
+    });
     if square {
         SetWindowRgn(main, null_mut(), 1);
     }
@@ -200,6 +205,7 @@ pub(crate) unsafe fn handle_pointer(h: HWND, m: u32, wp: WPARAM, lp: LPARAM) -> 
                 None => {}
             }
             if st(|s| s.ta == 0.0) { return Some(0); } // fading out: a double click's second press must not open the row again
+            if drives::click(h, lp as i16 as i32, (lp >> 16) as i16 as i32) { return Some(0); }
             if let Some(i) = row_at(((lp >> 16) & 0xffff) as i16 as i32) {
                 st(|s| s.sel = i);
                 open(h, false);

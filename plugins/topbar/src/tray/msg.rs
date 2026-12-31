@@ -98,7 +98,7 @@ pub(super) unsafe fn tray_msg(d: &[u8]) -> (bool, bool) {
         }
         match (op, pos) {
             (2, Some(i)) => {
-                DestroyIcon(t.remove(i).icon);
+                free_icon(t.remove(i).icon);
                 changed = true;
                 true
             }
@@ -159,14 +159,12 @@ pub(super) unsafe fn tray_msg(d: &[u8]) -> (bool, bool) {
                     let ic = if raw.is_null() { null_mut() } else { CopyIcon(raw) };
                     match tray_icon::icon_frame(!x.icon.is_null(), raw.is_null(), !ic.is_null()) {
                         tray_icon::IconFrame::Clear => {
-                            DestroyIcon(x.icon);
+                            free_icon(x.icon);
                             x.icon = null_mut();
                             changed = true;
                         }
                         tray_icon::IconFrame::Show => {
-                            if !x.icon.is_null() {
-                                DestroyIcon(x.icon);
-                            }
+                            free_icon(x.icon);
                             x.icon = ic;
                             changed = true;
                         }
@@ -176,12 +174,11 @@ pub(super) unsafe fn tray_msg(d: &[u8]) -> (bool, bool) {
                 if op == 0 || flags & (4 | 0x80) != 0 {
                     x.standard_tip = flags & 0x80 != 0; // NIF_SHOWTIP survives icon-only updates
                 }
-                if let Some(tip) = tip {
-                    if x.tip != tip {
+                if let Some(tip) = tip
+                    && x.tip != tip {
                         x.tip = tip;
                         changed = true;
                     }
-                }
                 if flags & 0x10 != 0 {
                     said = balloon(d, &x.key);
                 }
@@ -197,10 +194,12 @@ pub(super) unsafe fn tray_msg(d: &[u8]) -> (bool, bool) {
             _ => true,
         }
     });
-    if let Some(note) = said.filter(|_| opt(Opt::NoToasts) == 0) {
+    if let Some(note) = said.filter(|_| crate::toast_enabled(opt(Opt::NoToasts))) {
         shared::spawn(move || {
             if notif::welcome() {
-                notif::FRESH.lock().unwrap().push(note);
+                let time = clock::short_time_now();
+                let src_app = note.app.clone();
+                notify_ui::enqueue(notify_ui::ToastCard::new(notify_ui::ToastSource::TrayBalloon, src_app, note.app, note.text, time, notify_ui::model::DEFAULT_TIMEOUT_MS));
                 PostMessageW(BAR.load(Relaxed) as HWND, TOAST, 0, 0);
             }
         });

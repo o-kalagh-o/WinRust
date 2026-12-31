@@ -213,9 +213,10 @@ unsafe fn act(a: Act) {
                 PostMessageW(bar, ALT_TAB, back as usize, 0);
             }
         }
-        Act::Step { back } => {
+        Act::Step { back, by_row } => {
             if swipe_switching() {
-                PostMessageW(bar, ALT_TAB, back as usize, 0);
+                let action = if by_row { switcher::session::ROW } else { switcher::session::STEP };
+                PostMessageW(bar, ALT_TAB, action + usize::from(back), 0);
             }
         }
         Act::Commit | Act::Cancel => {
