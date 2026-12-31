@@ -11,7 +11,7 @@ thread_local! {
 
 pub(super) unsafe fn start(sw: HWND) {
     let style = GetClassLongW(sw, GCL_STYLE);
-    if style & CS_DROPSHADOW == 0 { SetClassLongW(sw, GCL_STYLE, style | CS_DROPSHADOW); }
+    if style & CS_DROPSHADOW == 0 { SetClassLongW(sw, GCL_STYLE, (style | CS_DROPSHADOW) as i32); }
     if winrust_common::motion::enabled() && SetTimer(sw, FADE_TIMER, 16, None) != 0 {
         START.set(Some(now_ms()));
     }
