@@ -276,7 +276,7 @@ mod bar_tests {
             SendMessageW(sw, WM_TIMER, switcher_hover::SW_HOVER_TIMER, 0);
             assert_eq!(SW.with_borrow(|(_, i)| *i), 0, "hover picks a card after the 0.2 s dwell");
             opt.store(1, Relaxed);
-            alt_tab(false, false);
+            wndproc(sw, ALT_TAB, 0, 0); // Start session 0 for Delete and advance the preloaded grid.
 
             let close = SW_CARDS.with_borrow(|(cards, _)| thumbs::close_rect(&cards[0]));
             let at_close = ((close.top + 2) << 16 | (close.left + 2)) as isize;
@@ -287,7 +287,7 @@ mod bar_tests {
             };
             let dispatch_close = |target| {
                 let mut msg: MSG = zeroed();
-                assert_ne!(PeekMessageW(&mut msg, target, WM_CLOSE, WM_CLOSE, PM_REMOVE), 0);
+                assert_ne!(PeekMessageW(&mut msg, target, WM_CLOSE, WM_CLOSE, PM_REMOVE), 0, "no WM_CLOSE for {target:?}");
                 DispatchMessageW(&msg);
             };
             click_close();
