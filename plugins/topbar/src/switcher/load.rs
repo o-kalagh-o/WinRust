@@ -23,7 +23,8 @@ pub(super) unsafe fn card(sw: HWND, k: usize, era: isize) {
     let current = || SW_ERA.get().0 == era;
     let Some(w) = SW.with_borrow(|(v, _)| v.get(k).copied()).filter(|_| current()) else { return };
     let Some(r) = SW_CARDS.with_borrow(|(r, _)| r.get(k).copied()) else { return };
-    let Some(thumb) = thumbs::next_card(sw, w, &r, current) else { return };
+    let (area, _) = layout::content(&r, true);
+    let Some(thumb) = thumbs::next_card_in(sw, w, area, current) else { return };
     SW_CARDS.with_borrow_mut(|(_, ids)| ids[k] = thumb);
     invalidate_sw_cards(sw, &[Some(k)]);
     if now_ms().saturating_sub(SW_ERA.get().1) > 50 { UpdateWindow(sw); } // slow: show what there is, a paint would wait for the last card

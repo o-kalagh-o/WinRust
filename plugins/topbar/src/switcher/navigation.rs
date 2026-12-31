@@ -5,14 +5,20 @@ pub(super) unsafe fn step(sw: HWND, back: bool, by_row: bool) {
     let (old, new) = SW.with_borrow_mut(|(wins, i)| {
         let old = *i;
         let n = wins.len();
+        if n == 0 { return (old, old); }
         *i = if by_row {
             SW_CARDS.with_borrow(|(cards, _)| adjacent(cards, old, back))
         } else if back { (old + n - 1) % n } else { (old + 1) % n };
         (old, *i)
     });
     switcher_hover::cancel(sw);
-    if old != new { invalidate_sw_cards(sw, &[Some(old), Some(new)]); }
+    if changed(old, new, IsWindowVisible(sw) != 0) {
+        paint::caption_changed(sw);
+        invalidate_sw_cards(sw, &[Some(old), Some(new)]);
+    }
 }
+
+fn changed(old: usize, new: usize, visible: bool) -> bool { visible && old != new }
 
 fn adjacent(cards: &[RECT], current: usize, up: bool) -> usize {
     let Some(here) = cards.get(current) else { return current };
@@ -26,6 +32,13 @@ fn adjacent(cards: &[RECT], current: usize, up: bool) -> usize {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn hidden_taps_and_singletons_need_no_caption_repaint() {
+        assert!(!changed(0, 1, false));
+        assert!(!changed(0, 0, true));
+        assert!(changed(1, 0, true));
+    }
 
     #[test]
     fn vertical_arrows_follow_centered_rows() {

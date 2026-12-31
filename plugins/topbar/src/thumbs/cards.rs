@@ -6,7 +6,18 @@ use super::icons::{Thumbnail, card_icon};
 /// Paints the cards (background, title row with icon and close box, big icon where DWM shows no preview) of `host`.
 /// `sel` gets the accent ring; a separately hovered Alt+Tab card also shows its close box.
 pub(crate) unsafe fn paint(host: HWND, wins: &[HWND], rects: &[RECT], ids: &[Option<Thumbnail>], sel: Option<usize>, hover: Option<usize>) {
+    if host == SWWND.get() {
+        switcher::paint::grid(host, rects, ids, sel, hover);
+        return;
+    }
     paint_cards(host, wins, rects, ids, sel, hover, &[], None);
+}
+
+pub(crate) unsafe fn draw_icon(host: HWND, dc: HDC, index: usize, rect: RECT) {
+    let icon = card_icon(host, index);
+    let icon = if icon.is_null() { LoadIconW(null_mut(), IDI_APPLICATION) } else { icon };
+    let size = rect.right - rect.left;
+    if size > 0 { DrawIconEx(dc, rect.left, rect.top, icon, size, size, 0, null_mut(), DI_NORMAL); }
 }
 
 /// `media` says which cards belong to the playing media session and carry the transport strip (#572).

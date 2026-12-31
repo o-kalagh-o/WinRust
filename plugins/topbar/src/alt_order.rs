@@ -23,6 +23,49 @@ pub fn switcher_order<T: Copy + PartialEq>(wins: &[(T, bool)], foreground: Optio
     first
 }
 
+/// Promote observed activations only, never the tentative switcher selection.
+pub fn promote<T: PartialEq>(recent: &mut Vec<T>, item: T) {
+    recent.retain(|x| *x != item);
+    recent.insert(0, item);
+}
+
+/// Stable sorting keeps enumeration order for apps we have never seen in front.
+pub fn initial<T: Copy + Eq + std::hash::Hash>(
+    wins: &mut [(T, bool)], current: Option<T>, recent: &[T], back: bool,
+) -> (Vec<T>, usize) {
+    let rank: std::collections::HashMap<_, _> = recent.iter().copied().enumerate().map(|(i, w)| (w, i)).collect();
+    wins.sort_by_key(|(w, _)| rank.get(w).copied().unwrap_or(usize::MAX));
+    let ordered = switcher_order(wins, current);
+    let last = ordered.len().saturating_sub(1);
+    let skip = current.is_some_and(|w| ordered.first() == Some(&w));
+    (ordered, if back { last } else { usize::from(skip).min(last) })
+}
+
+#[cfg(test)]
+mod mru_tests {
+    use super::*;
+
+    #[test]
+    fn previous_normal_beats_z_order_but_topmost_stays_last() {
+        let mut recent = vec![9, 1];
+        for w in [2, 2, 1, 3] { promote(&mut recent, w); }
+        assert_eq!(recent, [3, 1, 2, 9]);
+        let mut wins = [(1, true), (3, false), (5, false), (4, false), (2, false)];
+        assert_eq!(initial(&mut wins, Some(3), &recent, false), (vec![3, 2, 5, 4, 1], 1));
+        promote(&mut recent, 2);
+        assert_eq!(initial(&mut wins, Some(2), &recent, false), (vec![2, 3, 5, 4, 1], 1));
+    }
+
+    #[test]
+    fn absent_current_does_not_skip_the_first_app() {
+        let mut wins = [(1, false), (2, false)];
+        assert_eq!(initial(&mut wins, Some(9), &[9, 2], false), (vec![2, 1], 0));
+        assert_eq!(initial(&mut wins, None, &[2], true).1, 1);
+        assert_eq!(initial(&mut wins[..1], Some(2), &[], false).1, 0);
+        assert_eq!(initial(&mut [], None, &[2], true).1, 0);
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

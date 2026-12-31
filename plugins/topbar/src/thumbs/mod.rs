@@ -64,7 +64,7 @@ pub(super) unsafe fn text_clipped(mem: HDC, s: &str, r: RECT, paint: RECT, color
 /// The × of a card's close box. It is drawn from the icon font (Segoe Fluent Icons / MDL2), like every other close
 /// button in the bar: the UI font does not carry the glyph on every system and then shows a hollow box (#1314).
 /// The caller's font is restored before returning.
-unsafe fn close_glyph(mem: HDC, x: RECT, paint: RECT, color: u32) {
+pub(crate) unsafe fn close_glyph(mem: HDC, x: RECT, paint: RECT, color: u32) {
     if !rects_intersect(x, paint) {
         return;
     }
@@ -88,6 +88,13 @@ unsafe fn close_hot(host: HWND, c: &RECT) -> bool {
 fn preview_area_with(r: &RECT, media: bool) -> RECT {
     let bottom_pad = sc(8) + if media { sc(MEDIA_H) } else { 0 };
     RECT { left: r.left + sc(8), top: r.top + sc(TITLE), right: r.right - sc(8), bottom: r.bottom - bottom_pad }
+}
+
+/// Adapt an explicit image destination to the title/padding insets of next_card.
+pub(crate) unsafe fn next_card_in(host: HWND, w: HWND, area: RECT, current: impl Fn() -> bool) -> Option<Option<Thumbnail>> {
+    let inset = preview_area_with(&RECT { left: 0, top: 0, right: 0, bottom: 0 }, false);
+    let card = RECT { left: area.left - inset.left, top: area.top - inset.top, right: area.right - inset.right, bottom: area.bottom - inset.bottom };
+    next_card(host, w, &card, current)
 }
 
 /// Previous / Play-Pause / Next button rects in the bottom `MEDIA_H` strip of card `r`.
@@ -135,7 +142,7 @@ mod preview_click;
 mod preview_wnd;
 pub(crate) mod thumbbar;
 
-pub(crate) use cards::paint;
+pub(crate) use cards::{draw_icon, paint};
 pub(crate) use dirty::{card_paint_pad, clamp_paint_rect, inflate_rect, invalidate_cards, rects_intersect};
 #[cfg(test)]
 pub(crate) use dirty::dirty_cards_rect;

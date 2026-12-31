@@ -118,17 +118,17 @@ pub(super) fn dispatch_alt_up(
     false
 }
 
-pub(super) unsafe fn queue_alt_up(vk: u16, bar: HWND) -> bool {
-    let post = PostMsg { hwnd: bar as isize, msg: ALT_UP, wp: 0, lp: 0 };
+pub(super) unsafe fn queue_alt_up(vk: u16, bar: HWND, id: LPARAM) -> bool {
+    let post = PostMsg { hwnd: bar as isize, msg: ALT_UP, wp: 0, lp: id };
     dispatch_alt_up(SYNTH.get().and_then(Option::as_ref), SENDINPUT_BLOCKED.load(Relaxed), vk, post, |p| {
         PostMessageW(p.hwnd as HWND, p.msg, p.wp, p.lp);
     })
 }
 
-pub(super) unsafe fn queue_enter_switch(bar: HWND) {
-    let post = PostMsg { hwnd: bar as isize, msg: ALT_UP, wp: 0, lp: 0 };
+pub(super) unsafe fn queue_enter_switch(bar: HWND, id: LPARAM) {
+    let post = PostMsg { hwnd: bar as isize, msg: ALT_UP, wp: 0, lp: id };
     if !send_synth(SYNTH.get().and_then(Option::as_ref), SENDINPUT_BLOCKED.load(Relaxed), SynthKey::MaskAndPost { tag: 0, post }) {
-        PostMessageW(bar, ALT_UP, 0, 0);
+        PostMessageW(bar, ALT_UP, 0, id);
     }
 }
 
@@ -286,6 +286,22 @@ pub(crate) unsafe fn update_remote_fg(fg: HWND) {
     BLOCK_F1.store(block_help(file), Relaxed);
     REMOTE_FG.store(is_remote_desktop_window(&class, file), Relaxed);
     recover_stuck_modifiers();
+}
+
+#[cfg(test)]
+mod switch_tests {
+    use super::*;
+
+    #[test]
+    fn worker_and_fallback_keep_the_gesture_id_even_when_masking_fails() {
+        let post = PostMsg { hwnd: 1, msg: ALT_UP, wp: 0, lp: 73 };
+        let mut replies = Vec::new();
+        assert!(!dispatch_alt_up(None, true, VK_LMENU, post, |p| replies.push(p.lp)));
+        for cmd in [SynthKey::MaskAndPost { tag: 0, post }, SynthKey::ReleaseAndPost { vk: VK_LMENU, extended: false, post }] {
+            assert!(!run_synth_cmd(cmd, |_| false, |_, _| false, |p| replies.push(p.lp)));
+        }
+        assert_eq!(replies, [73; 3]);
+    }
 }
 
 #[cfg(test)]

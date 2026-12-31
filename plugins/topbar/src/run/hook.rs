@@ -1,6 +1,7 @@
 //! Low-level keyboard hook (`WH_KEYBOARD_LL`): lock keys, volume/touchpad, remote desktop, Alt+Tab, and lone Win key.
 
 use super::*;
+use crate::switcher::session;
 use super::desktops::lock_pressed;
 use super::hook_match::{
     InjectedAction, chord_needs_masked_release, held_after, match_touchpad_gesture, should_swallow_win_down,
@@ -153,42 +154,42 @@ pub(crate) unsafe extern "system" fn kb_hook(n: i32, w: WPARAM, l: LPARAM) -> LR
             }
             let down = w == WM_KEYDOWN as usize || w == WM_SYSKEYDOWN as usize;
             let bar = BAR.load(Relaxed) as HWND;
-            // Alt+Tab: our own switcher. Without explorer Windows only flips to the next window blindly, and a fullscreen
-            // game often takes the focus straight back.
-            if k.vkCode == VK_TAB as u32 && k.flags & LLKHF_ALTDOWN != 0 && GetAsyncKeyState(VK_CONTROL as i32) >= 0 {
-                if down {
-                    SWITCHING.store(true, Relaxed);
-                    PostMessageW(bar, ALT_TAB, (GetAsyncKeyState(VK_SHIFT as i32) < 0) as usize, 0);
+            let vk = k.vkCode as u16;
+            let alt = ALT_DOWN.load(Relaxed);
+            if down && vk == VK_TAB && session::chord(alt, k.flags & LLKHF_ALTDOWN != 0, GetAsyncKeyState(VK_CONTROL as i32) < 0) {
+                let back = GetAsyncKeyState(VK_SHIFT as i32) < 0;
+                if !bar.is_null() && session::tab(back, |action, id| PostMessageW(bar, ALT_TAB, action, id) != 0) {
+                    SWALLOWED_KEYS.with_borrow_mut(|keys| if !keys.contains(&k.vkCode) { keys.push(k.vkCode); });
+                    return 1;
                 }
-                return 1;
             }
             if SWITCHING.load(Relaxed) {
-                let vk = k.vkCode as u16;
+                let id = session::capture();
                 if vk == VK_ESCAPE && down {
-                    SWITCHING.store(false, Relaxed);
-                    PostMessageW(bar, ALT_UP, 1, 0);
+                    session::release(id);
+                    PostMessageW(bar, ALT_UP, 1, id);
                     return 1;
                 }
                 // the switcher owns these keys while open (they must not reach the app behind it, #92)
                 if matches!(vk, VK_LEFT | VK_RIGHT | VK_UP | VK_DOWN | VK_DELETE | VK_RETURN) {
                     if down {
                         match vk {
-                            VK_LEFT | VK_RIGHT => { PostMessageW(bar, ALT_TAB, (vk == VK_LEFT) as WPARAM, 0); }
-                            VK_UP | VK_DOWN => { PostMessageW(bar, ALT_TAB, (vk == VK_UP) as WPARAM, 1); }
-                            VK_DELETE => { PostMessageW(bar, ALT_UP, 2, 0); }
+                            VK_LEFT | VK_RIGHT => { PostMessageW(bar, ALT_TAB, session::STEP + usize::from(vk == VK_LEFT), id); }
+                            VK_UP | VK_DOWN => { PostMessageW(bar, ALT_TAB, session::ROW + usize::from(vk == VK_UP), id); }
+                            VK_DELETE => { PostMessageW(bar, ALT_UP, 2, id); }
                             _ => {
                                 // Enter: mask Alt before switching so SendInput runs before an elevated target takes focus (#2952)
-                                SWITCHING.store(false, Relaxed);
-                                queue_enter_switch(bar);
+                                session::release(id);
+                                queue_enter_switch(bar, id);
                             }
                         }
                     }
                     return 1;
                 }
-                if matches!(k.vkCode as u16, VK_LMENU | VK_RMENU | VK_MENU) && !down {
-                    SWITCHING.store(false, Relaxed);
+                if !down && session::last_alt(vk, alt) {
+                    session::release(id);
                     // Swallow the real Alt release only when kb-synth queues [0xE8, Alt-up] before ALT_UP (#2952).
-                    if queue_alt_up(k.vkCode as u16, bar) { return 1; }
+                    if queue_alt_up(vk, bar, id) { return 1; }
                 }
             }
             if down && k.vkCode == VK_ESCAPE as u32 && held_mods(k) == 0 {

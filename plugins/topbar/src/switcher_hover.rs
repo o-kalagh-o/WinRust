@@ -110,6 +110,7 @@ pub(super) unsafe fn fired(sw: HWND) {
     KillTimer(sw, SW_HOVER_TIMER);
     let old = SW.with_borrow_mut(|(_, i)| std::mem::replace(i, k));
     if old != k {
+        switcher::paint::caption_changed(sw);
         invalidate_sw_cards(sw, &[Some(old), Some(k)]);
     }
 }
