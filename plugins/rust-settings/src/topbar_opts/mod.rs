@@ -419,7 +419,32 @@ mod tests {
             }
         }
         assert!(editors::extra_choices(29).is_none());
+        assert!(seen.contains(&34) && editors::extra_choices(34).is_none());
         assert!(include_str!("editors.rs").contains("\"topbar-hide-slide.txt\""));
+    }
+
+    #[test]
+    fn alt_tab_styles_round_trip_and_reset_independently_of_large_cards() {
+        use sections::{ALT_TAB_STYLE, alt_tab_style};
+        assert_eq!(choices(34).0, ["macOS", "Вертикальный минимализм", "Windows 11", "GNOME"]);
+        let dir = std::env::temp_dir().join(format!("wr_alt_tab_style_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let current = || alt_tab_style(read_opt_in(&dir, ALT_TAB_STYLE).unwrap_or_default() as usize);
+        write_opt_in(&dir, "topbar-big-alttab.txt", 1);
+        assert_eq!(current(), 0);
+        for raw in ["bad", "-1", "4", "4294967295"] {
+            std::fs::write(dir.join(ALT_TAB_STYLE), raw).unwrap();
+            assert_eq!(current(), 0);
+        }
+        for index in [1, 2, 3, 0] {
+            write_opt_in(&dir, ALT_TAB_STYLE, alt_tab_style(index) as u32);
+            assert_eq!(current(), index);
+        }
+        assert!(!dir.join(ALT_TAB_STYLE).exists());
+        assert_eq!(read_opt_in(&dir, "topbar-big-alttab.txt"), Some(1));
+        assert!(include_str!("editors.rs").contains("super::sections::ALT_TAB_STYLE"));
+        std::fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]

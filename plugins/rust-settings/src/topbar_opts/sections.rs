@@ -36,6 +36,10 @@ pub(super) fn start_logo_index(raw: u32) -> usize {
     match raw { 1 => 1, 2 => 2, _ => 0 }
 }
 
+pub(super) const ALT_TAB_STYLE: &str = "topbar-alttab-style.txt";
+
+pub(super) fn alt_tab_style(raw: usize) -> usize { if raw < 4 { raw } else { 0 } }
+
 pub(super) fn choices(id: u8) -> (Vec<String>, Option<usize>) {
     let idx = |arr: &[u32], val: u32| arr.iter().position(|&v| v == val);
     let sys_def = || t!("Системный", "System default", ar: "افتراضي النظام", tw: "系統預設", zh: "系统默认", ja: "システム既定", es: "Predeterminado del sistema", pt: "Padrão do sistema", uk: "Системний", fr: "Système", de: "Systemstandard", tr: "Sistem", pl: "Domyślny systemowy").into();
@@ -151,6 +155,11 @@ pub(super) fn choices(id: u8) -> (Vec<String>, Option<usize>) {
             t!("Windows 10", "Windows 10", ja: "Windows 10", pt: "Windows 10", zh: "Windows 10", cs: "Windows 10", es: "Windows 10", de: "Windows 10", fr: "Windows 10", tr: "Windows 10", tw: "Windows 10", ko: "Windows 10", uk: "Windows 10", pl: "Windows 10").into(),
             t!("Windows 11", "Windows 11", ja: "Windows 11", pt: "Windows 11", zh: "Windows 11", cs: "Windows 11", es: "Windows 11", de: "Windows 11", fr: "Windows 11", tr: "Windows 11", tw: "Windows 11", ko: "Windows 11", uk: "Windows 11", pl: "Windows 11").into(),
         ], Some(start_logo_index(read_opt("topbar-start-icon.txt")))),
+        34 => (vec![
+            "macOS".into(),
+            t!("Вертикальный минимализм", "Vertical minimal", ar: "عمودي بسيط", ja: "縦型シンプル", pt: "Vertical minimalista", zh: "极简垂直列表", cs: "Jednoduchý svislý seznam", es: "Vertical minimalista", de: "Minimalistisch vertikal", fr: "Vertical minimaliste", tr: "Sade dikey", tw: "極簡垂直清單", ko: "간결한 세로 목록", uk: "Вертикальний мінімалізм", pl: "Minimalistyczny pionowy").into(),
+            "Windows 11".into(), "GNOME".into(),
+        ], Some(alt_tab_style(read_opt(ALT_TAB_STYLE) as usize))),
         _ => super::editors::extra_choices(id).unwrap_or((vec![], None)),
     }
 }
@@ -192,6 +201,7 @@ pub(super) fn choose(id: u8, i: usize) {
         25 => { let f = clock_format(); set_clock_format(ClockFormat { date: i.min(3) as u8, ..f }); }
         29 => write_opt(super::HIDE_SLIDE_FILE, if i <= 2 { i as u32 } else { 0 }, 0),
         30 => write_opt("topbar-start-icon.txt", match i { 1 => 1, 2 => 2, _ => 0 }, 0),
+        34 => write_opt(ALT_TAB_STYLE, alt_tab_style(i) as u32, 0),
         _ => { super::editors::extra_choose(id, i); }
     }
 }

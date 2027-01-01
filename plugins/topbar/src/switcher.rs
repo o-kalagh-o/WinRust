@@ -7,6 +7,8 @@ mod navigation;
 pub(crate) mod history;
 pub(crate) mod session;
 mod layout;
+mod styles;
+pub(crate) use layout::alt_tab_style;
 pub(crate) mod paint;
 mod load; // the cards' icons and previews, one at a time
 
@@ -109,6 +111,7 @@ unsafe fn show_grid(sw: HWND) {
         ClipCursor(null());
         SetTimer(sw, SW_CLIP_TIMER, 10, None);
     }
+    layout::begin();
     paint::start(sw);
     sw_layout(sw);
     outside_click::watch();
@@ -133,12 +136,13 @@ pub(super) unsafe fn sw_remove_window(w: HWND) {
     let empty = SW.with_borrow_mut(|(v, i)| {
         let index = v.iter().position(|&candidate| candidate == w)?;
         v.remove(index);
-        *i = (*i - usize::from(index < *i)).min(v.len().saturating_sub(1));
+        *i = navigation::after_close(*i, index, v.len());
         Some(v.is_empty())
     });
     if empty == Some(true) {
         alt_done(true);
     } else if empty == Some(false) && IsWindowVisible(SWWND.get()) != 0 {
+        load::forget(w);
         sw_layout(SWWND.get());
         InvalidateRect(SWWND.get(), null(), 0);
     }
@@ -194,7 +198,7 @@ pub(super) unsafe fn alt_done(cancel: bool) {
 unsafe fn handoff_selection(cancel: bool) {
     let sw = SWWND.get();
     paint::stop(sw);
-    load::stop();
+    layout::clear(sw);
     KillTimer(sw, SW_CLIP_TIMER);
     switcher_hover::reset(sw, None);
     outside_click::unwatch();
@@ -213,10 +217,6 @@ unsafe fn handoff_selection(cancel: bool) {
     SW_HOVER.set(None);
     SW_ON_X.set(false);
     SW_CLOSE_PRESS.set(None);
-    SW_CARDS.with_borrow_mut(|(r, ids)| {
-        thumbs::unregister(sw, ids);
-        r.clear();
-    });
     if let Some((c, fg)) = SW_CLIP.take() {
         if GetForegroundWindow() == fg { ClipCursor(&c); }
     }
@@ -228,13 +228,10 @@ unsafe fn handoff_selection(cancel: bool) {
 pub(super) unsafe extern "system" fn sw_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
     let (x, y) = ((lp & 0xffff) as i16 as i32, (lp >> 16) as i16 as i32);
     let at = || SW_CARDS.with_borrow(|(r, _)| thumbs::card_at(r, x, y));
-    let close_at = |k| SW_CARDS.with_borrow(|(r, _)| {
-        let c = layout::close(&r[k]);
-        x >= c.left && x < c.right && y >= c.top && y < c.bottom
-    });
+    let close_at = |index| layout::close_at(index, x, y);
     let close_shown = |k| SW_HOVER.get() == Some(k) || SW.with_borrow(|(_, i)| *i == k);
     match msg {
-        WM_PAINT => SW.with_borrow(|(v, sel)| SW_CARDS.with_borrow(|(r, ids)| thumbs::paint(hwnd, v, r, ids, Some(*sel), SW_HOVER.get()))),
+        WM_PAINT => layout::paint_visible(hwnd),
         WM_ERASEBKGND => return 1,
         thumbs::CARD_ICON_READY => thumbs::take_exe_icons(),
         load::SW_LOAD => load::card(hwnd, wp, lp),
