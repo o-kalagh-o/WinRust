@@ -8,7 +8,7 @@ pub(crate) mod history;
 pub(crate) mod session;
 mod layout;
 mod styles;
-pub(crate) use layout::alt_tab_style;
+pub(crate) use layout::{alt_tab_style, sw_layout};
 pub(crate) mod paint;
 mod load; // the cards' icons and previews, one at a time
 
@@ -122,7 +122,13 @@ unsafe fn show_grid(sw: HWND) {
 
 pub(super) unsafe fn invalidate_sw_cards(sw: HWND, indices: &[Option<usize>]) { SW_CARDS.with_borrow(|(r, _)| thumbs::invalidate_cards(sw, r, indices)); }
 
-pub(super) use layout::sw_layout;
+#[cfg(test)]
+pub(super) unsafe fn layout_first_card_for_test(sw: HWND) -> (RECT, RECT) {
+    layout::begin();
+    sw_layout(sw);
+    let card = layout::item(0).expect("missing first switcher card");
+    (card.tile, card.close)
+}
 
 /// Request a normal close without activating the target. The app may cancel, so wait for its window to go away.
 pub(super) unsafe fn alt_close(index: usize) {

@@ -248,16 +248,17 @@ mod bar_tests {
             SWWND.set(sw);
             SW_MON.set(RECT { left: 0, top: 0, right: 1920, bottom: 1080 });
             SW.set((vec![pointed, selected], 1));
-            SW_CARDS.set((vec![
-                RECT { left: 10, top: 10, right: 100, bottom: 90 },
-                RECT { left: 110, top: 10, right: 200, bottom: 90 },
-            ], Vec::new()));
-            ShowWindow(sw, SW_SHOWNOACTIVATE);
+            let (tile, close) = switcher::layout_first_card_for_test(sw);
             crate::switcher_hover::reset(sw, None);
 
             let opt = &opt_vals()[Opt::NoAltHover as usize];
             let saved = opt.swap(1, Relaxed);
-            let first_card = (50 << 16) | 50;
+            let center = |rect: RECT| {
+                let horizontal = (rect.left + rect.right) / 2;
+                let vertical = (rect.top + rect.bottom) / 2;
+                ((vertical << 16) | horizontal) as LPARAM
+            };
+            let first_card = center(tile);
             SW_PT.set(Some(cursor()));
             SendMessageW(sw, WM_MOUSEMOVE, 0, first_card);
             assert!(SW_HOVER.get().is_none(), "a card appearing under a still mouse must not pick it");
@@ -278,8 +279,7 @@ mod bar_tests {
             opt.store(1, Relaxed);
             wndproc(sw, ALT_TAB, 0, 0); // Start session 0 for Delete and advance the preloaded grid.
 
-            let close = SW_CARDS.with_borrow(|(cards, _)| thumbs::close_rect(&cards[0]));
-            let at_close = ((close.top + 2) << 16 | (close.left + 2)) as isize;
+            let at_close = center(close);
             let click_close = || {
                 SendMessageW(sw, WM_MOUSEMOVE, 0, at_close);
                 SendMessageW(sw, WM_LBUTTONDOWN, 0, at_close);
